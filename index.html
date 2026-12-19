@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>e-Rev Bike Probe v7</title>
+<title>e-Rev Bike Probe v8</title>
 <style>
 :root{color-scheme:dark;--bg:#070b14;--panel:#0d1424;--line:#1c2742;--ink:#e8eefc;--mute:#8d99b6;--cyan:#4fe3ff;--grn:#2eff5e;--red:#ff4d4d;--amb:#ffb020}
 *{box-sizing:border-box;min-width:0}
@@ -43,7 +43,7 @@ details{margin-top:6px}summary{cursor:pointer;color:var(--cyan);font-size:13px;p
 </style>
 </head>
 <body>
-<h1>e-Rev bike probe <span style="color:var(--mute);font-size:14px">v7</span></h1>
+<h1>e-Rev bike probe <span style="color:var(--mute);font-size:14px">v8</span></h1>
 <p class="sub">Reads your bike's real SCCU telemetry (Nordic UART + 0xAA login). v4 fixes the rev-time crash and adds a byte scanner to find RPM. Open in <b>Chrome (Android)</b> or <b>Bluefy (iPhone)</b>. Everything stays on your phone.</p>
 
 <div class="warnbox">Heads up: logging in registers <b>this</b> phone with the bike. Your official Yamaha app may need its QR re-scanned afterwards to reconnect — that's quick and harmless.</div>
@@ -72,8 +72,9 @@ details{margin-top:6px}summary{cursor:pointer;color:var(--cyan);font-size:13px;p
   <div class="row" style="margin-top:2px"><button id="connectAll" disabled style="font-size:13px;min-height:40px">Show all devices (if bike not listed)</button></div>
   <div class="row" style="margin-top:4px;gap:14px">
     <label style="display:flex;align-items:center;gap:6px;color:var(--mute);margin:0"><input type="checkbox" id="autoRc" checked style="width:auto;min-width:0"> auto-reconnect</label>
+    <label style="display:flex;align-items:center;gap:6px;color:var(--mute);margin:0"><input type="checkbox" id="hbOn" checked style="width:auto;min-width:0"> phone heartbeat (058A/058B, 1 s)</label>
   </div>
-  <p class="hint"><b>Connect to bike</b> shows only your <code>YSCCU…</code> bike. The bike streams on its own once logged in — the app just listens, no keep-alive needed. If it drops, auto-reconnect grabs it again (no picker). If it can't find the bike, toggle ignition OFF→ON.</p>
+  <p class="hint"><b>Connect to bike</b> shows only your <code>YSCCU…</code> bike. After login the app sends the same once-a-second phone heartbeat as Yamaha's app (clock + phone battery, and notification flags) — the bike drops the link after ~6 s without it. If it drops, auto-reconnect grabs it again (no picker). If it can't find the bike, toggle ignition OFF→ON.</p>
   <div id="connMsg" class="hint"></div>
 </div>
 
@@ -153,9 +154,11 @@ function authFrame(){
   return frame(0xAA,1,[...loc]);
 }
 
-// ---- send ----
-async function send(bytes,label){
-  log('TX '+(label||'')+' ['+bytes.length+'B] '+hex(bytes),'tx');
+// ---- send (serialised: Web Bluetooth allows one GATT op at a time) ----
+let sendQ=Promise.resolve();
+function send(bytes,label,quiet){const p=sendQ.then(()=>sendNow(bytes,label,quiet)).catch(e=>log('TX failed ('+(label||'')+'): '+(e&&e.message),'er'));sendQ=p;return p;}
+async function sendNow(bytes,label,quiet){
+  if(!quiet)log('TX '+(label||'')+' ['+bytes.length+'B] '+hex(bytes),'tx');
   if(!txc){log('not connected','er');return;}
   const CH=180;for(let i=0;i<bytes.length;i+=CH){const part=bytes.slice(i,i+CH);
     if(txc.properties.writeWithoutResponse){try{await txc.writeValueWithoutResponse(part);continue;}catch(e){}}
@@ -195,7 +198,7 @@ $('disc').onclick=()=>{userWantsOut=true;stopKA();if(device&&device.gatt.connect
 function onDisc(){
   setDot('dConn','err');setDot('dAuth');setDot('dData');stopKA();
   $('login').disabled=$('disc').disabled=$('rawSend').disabled=$('rawSendAs').disabled=true;
-  log('Disconnected','er');
+  log('Disconnected'+(authAt?' — session lasted '+((Date.now()-authAt)/1000).toFixed(1)+' s after login':''),'er');authAt=0;
   if(!userWantsOut&&$('autoRc').checked&&device)reconnectLoop();
 }
 async function reconnectLoop(){
@@ -212,8 +215,20 @@ async function reconnectLoop(){
   reconnecting=false;log('Gave up reconnecting. Toggle ignition OFF→ON so the bike re-advertises, then Connect.','er');
 }
 
-// no keep-alive: the bike streams on its own after login; the app only listens (survivalMonitoring = 4s RX-silence watchdog). Sending anything (esp. re-login) just tears the session down.
-function stopKA(){if(kaTimer){clearInterval(kaTimer);kaTimer=null;}}
+// ---- phone heartbeat, copied from Yamaha Motor On 1.1.4 (MotoCon SDK v4, SCCU1BLECreator.createPeriodicSendData) ----
+// Every 1000 ms: CAN msg 058A (t=0) and 058B (t=+100 ms), start byte 0xA6, one local each, shared rolling counter.
+// 058A data (8 B): year(u16 BE) month day hour minute second battery%*2.   058B data (2 B): notification flags upper/lower (0 = none).
+// Never resend login on a live session (that tears it down).
+let hbBattery=100,hbSent=0,authAt=0,hb2=null;
+try{if(navigator.getBattery)navigator.getBattery().then(b=>{const u=()=>hbBattery=Math.round(b.level*100);u();b.addEventListener('levelchange',u);});}catch(e){}
+function frame058A(){const d=new Date(),y=d.getFullYear();
+  return frame(0xA6,1,[0x05,0x8A,8,(y>>8)&255,y&255,d.getMonth()+1,d.getDate(),d.getHours(),d.getMinutes(),d.getSeconds(),Math.min(100,hbBattery)<<1]);}
+function frame058B(){return frame(0xA6,1,[0x05,0x8B,2,0,0]);}
+function hbTick(){if(!txc||!device||!device.gatt.connected)return;const q=hbSent>=4;
+  send(frame058A(),'heartbeat 058A',q);hb2=setTimeout(()=>send(frame058B(),'heartbeat 058B',q),100);
+  hbSent++;if(hbSent===4)log('heartbeat running every 1 s (further TX hidden)','dim');}
+function startHB(){stopKA();if(!$('hbOn').checked){log('heartbeat OFF (checkbox) — expect a drop after ~6 s','dim');return;}hbSent=0;hbTick();kaTimer=setInterval(hbTick,1000);}
+function stopKA(){if(kaTimer){clearInterval(kaTimer);kaTimer=null;}if(hb2){clearTimeout(hb2);hb2=null;}}
 
 async function doLogin(isAuto){
   if(!creds){log('decode QR first','er');return;}
@@ -255,7 +270,7 @@ function parse(){
   if(rxbuf.length>600)rxbuf=new Uint8Array(0);
 }
 function handleFrame(start,locals){
-  if(start===0x5A||start===0xAA){const f=locals.find(l=>l.id===0x7F01);if(f){const ok=f.data[0]!==0&&f.data[0]!==0xff;setDot('dAuth',ok?'on':'err');log('authorize flag 0x7F01 = '+f.data[0]+(ok?' → AUTHORIZED ✓':' → not authorized'),ok?'ok':'er');}}
+  if(start===0x5A||start===0xAA){const f=locals.find(l=>l.id===0x7F01);if(f){const ok=f.data[0]!==0&&f.data[0]!==0xff;setDot('dAuth',ok?'on':'err');log('authorize flag 0x7F01 = '+f.data[0]+(ok?' → AUTHORIZED ✓':' → not authorized'),ok?'ok':'er');if(ok){authAt=Date.now();startHB();}}}
   if(locals.length){setDot('dData','on');rxCount++;}
   for(const l of locals){if(l.id===0x7F00||l.id===0x7F01)continue;upd(l.id,l.data);}
   dirty=true;
@@ -310,7 +325,7 @@ const parseHex=h=>{h=h.replace(/[^0-9a-fA-F]/g,'');const a=new Uint8Array(h.leng
 $('rawSend').onclick=()=>{const b=[...parseHex($('rawHex').value),(counter++)&255];send(new Uint8Array([...b,checksum(b)]),'raw+chk');};
 $('rawSendAs').onclick=()=>send(parseHex($('rawHex').value),'raw exact');
 function buildReport(){
-  let out='e-Rev probe v4 log — '+new Date().toISOString()+'\n';
+  let out='e-Rev probe v8 log — '+new Date().toISOString()+'\n';
   out+='frames='+rxCount+'\n\n== SIGNAL SUMMARY (id : len : n : per-byte min-max) ==\n';
   for(const id of Object.keys(stats).map(Number).sort((a,b)=>a-b)){const s=stats[id];
     out+='0x'+id.toString(16)+' len='+s.len+' n='+s.n+' | '+s.bytes.map((b,i)=>i+':'+b.min+'-'+b.max).join(' ')+'\n';}
@@ -324,7 +339,7 @@ $('clrStats').onclick=()=>{for(const k in stats)delete stats[k];pinnedSig=pinned
 async function keepAwake(){try{wakeLock=await navigator.wakeLock.request('screen');}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')keepAwake();});
 if(!navigator.bluetooth){$('nobt').style.display='block';setDot('dBt','err');}else setDot('dBt','on');
-log('v7 ready — no keep-alive (bike streams on its own). RPM=0x1 bytes0-1. decode→Connect→Log in→ride/rev.','dim');
+log('v8 ready — sends Yamaha-style 1 s phone heartbeat (058A/058B) after login. RPM=0x1 bytes0-1. decode→Connect→Log in→rev.','dim');
 }
 </script>
 </body>

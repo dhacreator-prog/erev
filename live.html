@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>e-Rev Live</title>
+<style>
+:root{color-scheme:dark;--bg:#070b14;--panel:#0d1424;--line:#1c2742;--ink:#e8eefc;--mute:#8d99b6;--cyan:#4fe3ff;--grn:#2eff5e;--red:#ff4d4d;--amb:#ffb020;--zil:#7ce8ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,system-ui,Segoe UI,Roboto,sans-serif;padding:max(10px,env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom))}
+h1{font:800 22px/1.1 system-ui;margin:4px 0 2px}
+.sub{color:var(--mute);font-size:13px;margin:0 0 10px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+.card h2{font:700 13px system-ui;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin:0 0 10px}
+label{display:block;font-size:13px;color:var(--mute);margin:8px 0 4px}
+input[type=text]{width:100%;font:16px ui-monospace,Menlo,Consolas,monospace;background:#0a1020;border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:11px 12px}
+input[type=range]{width:100%;accent-color:var(--cyan);height:28px}
+button{font:700 15px system-ui;min-height:48px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:#141e36;color:var(--ink);cursor:pointer;margin:4px 6px 4px 0}
+button.pri{background:linear-gradient(180deg,#2a63ff,#1b3fb3);border-color:#3b72ff}
+button.go{background:linear-gradient(180deg,#2eff5e,#13b23e);border-color:#2eff5e;color:#03140a}
+button.zil{background:linear-gradient(180deg,#38c8ff,#1572b3);border-color:#5fd6ff}
+button:disabled{opacity:.4}
+.row{display:flex;flex-wrap:wrap;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--mute);background:#0a1020;border:1px solid var(--line);border-radius:999px;padding:4px 10px;margin:2px 6px 2px 0}
+.dot{width:8px;height:8px;border-radius:50%;background:#555}
+.dot.on{background:var(--grn)}.dot.err{background:var(--red)}.dot.warn{background:var(--amb)}
+.dash{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end}
+.rpm{font:800 clamp(56px,20vw,96px)/1 ui-monospace,monospace;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.unit{color:var(--mute);font-size:12px;letter-spacing:.14em;text-transform:uppercase}
+.gear{font:800 clamp(48px,16vw,80px)/1 ui-monospace,monospace;text-align:center;min-width:1.4em;padding:6px 12px;border:2px solid var(--line);border-radius:14px}
+.meter{height:14px;background:#0a1020;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:10px 0 4px;position:relative}
+.meter>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#1b78ff,var(--zil) 70%,#fff);transition:width .06s linear}
+.meter.thr>i{background:linear-gradient(90deg,#13b23e,var(--grn))}
+.meter .lim{position:absolute;top:0;bottom:0;width:2px;background:var(--red)}
+.kv{display:flex;justify-content:space-between;color:var(--mute);font-size:12px}
+.kv b{color:var(--ink);font:700 13px ui-monospace,monospace}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.tile{background:#0a1020;border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center}
+.tile b{display:block;font:700 18px ui-monospace,monospace}
+.tile span{font-size:11px;color:var(--mute);letter-spacing:.08em;text-transform:uppercase}
+.sl{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 10px}
+.sl output{font:600 13px ui-monospace,monospace;color:var(--ink);text-align:right;min-width:5.5em}
+#log{font:12px/1.45 ui-monospace,monospace;background:#05080f;border:1px solid var(--line);border-radius:10px;padding:10px;height:160px;overflow:auto;white-space:pre-wrap;word-break:break-all}
+.ok{color:var(--grn)}.er{color:var(--red)}.dim{color:var(--mute)}.tx{color:var(--amb)}
+.hint{color:var(--mute);font-size:12px;margin:6px 0 0}
+.warnbox{background:rgba(255,176,32,.1);border:1px solid var(--amb);border-radius:10px;padding:10px;font-size:13px;color:#ffd890;margin:10px 0}
+details{margin-top:4px}summary{cursor:pointer;color:var(--cyan);font-size:13px;padding:6px 0}
+.src{font-size:11px;letter-spacing:.1em;text-transform:uppercase;padding:3px 8px;border-radius:999px;border:1px solid var(--line);color:var(--mute)}
+.src.live{color:#03140a;background:var(--grn);border-color:var(--grn)}
+.src.sim{color:#1a1200;background:var(--amb);border-color:var(--amb)}
+</style>
+</head>
+<body>
+<h1>e-Rev Live <span style="color:var(--mute);font-size:14px">v1</span></h1>
+<p class="sub">Your R15's live RPM and throttle drive the Godzilla engine sound. Plug the speaker in by aux, keep the screen on. Open in <b>BEACIO</b> (iPhone) or <b>Chrome</b> (Android). Bike-data tool: <a href="./" style="color:var(--cyan)">probe v8</a>.</p>
+
+<div class="card">
+  <div class="row" style="justify-content:space-between;margin-bottom:6px">
+    <span id="src" class="src">no data</span>
+    <span id="sndState" class="src">sound off</span>
+  </div>
+  <div class="dash">
+    <div><div class="rpm" id="rpm">0</div><div class="unit">rpm</div></div>
+    <div><div class="gear" id="gear">–</div><div class="unit" style="text-align:center">gear</div></div>
+  </div>
+  <div class="meter" id="rpmMeter"><i id="rpmBar"></i><span class="lim" id="limMark"></span></div>
+  <div class="kv"><span>0</span><span>rev limiter <b id="limTxt">10,500</b></span><span>12k</span></div>
+  <div class="meter thr"><i id="thrBar"></i></div>
+  <div class="kv"><span>throttle</span><b id="thrTxt">0%</b></div>
+  <div class="grid3">
+    <div class="tile"><b id="spd">0</b><span>km/h</span></div>
+    <div class="tile"><b id="cool">–</b><span>coolant °C</span></div>
+    <div class="tile"><b id="batt">–</b><span>battery V</span></div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>1 · Sound</h2>
+  <div class="row">
+    <button id="sndBtn" class="zil">Start sound</button>
+    <span class="hint" id="sndMsg" style="margin:0">Builds the Godzilla bank (7 layers) on this phone — takes a few seconds.</span>
+  </div>
+  <div class="sl" style="margin-top:6px">
+    <label for="vol">Volume</label><output id="volO"></output>
+    <input id="vol" type="range" min="-30" max="6" step="0.5" value="0" style="grid-column:1/3">
+  </div>
+</div>
+
+<div class="card">
+  <h2>2 · Bike</h2>
+  <label>Your bike's QR (24 characters from the CCU sticker)</label>
+  <input id="qr" type="text" inputmode="latin" autocomplete="off" spellcheck="false" placeholder="24 characters" maxlength="40">
+  <div class="row" style="margin-top:6px">
+    <label style="display:flex;align-items:center;gap:6px;margin:0"><input type="checkbox" id="remember" style="width:auto"> remember on this phone</label>
+  </div>
+  <div class="hint" id="qrOut"></div>
+  <div class="row" style="margin-top:8px">
+    <span class="pill"><span id="dConn" class="dot"></span>Connected</span>
+    <span class="pill"><span id="dAuth" class="dot"></span>Logged in</span>
+    <span class="pill"><span id="dData" class="dot"></span>Data</span>
+  </div>
+  <div class="row" style="margin-top:6px">
+    <button id="connect" class="pri">Connect &amp; ride</button>
+    <button id="disc" disabled>Disconnect</button>
+  </div>
+  <p class="hint">One tap: connects, logs in, starts the once-a-second phone heartbeat, and reconnects by itself if the link drops. Close the Yamaha app first.</p>
+</div>
+
+<div class="card">
+  <h2>3 · Test without the bike</h2>
+  <label style="display:flex;align-items:center;gap:6px;margin:0 0 6px"><input type="checkbox" id="simOn" style="width:auto"> use these sliders instead of the bike</label>
+  <div class="sl"><label for="simRpm">RPM</label><output id="simRpmO"></output>
+    <input id="simRpm" type="range" min="0" max="11000" step="10" value="1800" style="grid-column:1/3"></div>
+  <div class="sl"><label for="simThr">Throttle</label><output id="simThrO"></output>
+    <input id="simThr" type="range" min="0" max="100" step="1" value="0" style="grid-column:1/3"></div>
+</div>
+
+<div class="card">
+  <details><summary>Tuning</summary>
+    <div class="sl"><label for="smooth">RPM smoothing</label><output id="smoothO"></output>
+      <input id="smooth" type="range" min="0" max="400" step="10" value="120" style="grid-column:1/3"></div>
+    <p class="hint">The bike reports RPM a few times a second. Smoothing glides between readings so the pitch doesn't step. Lower = snappier, higher = smoother.</p>
+    <div class="sl"><label for="thrFull">Full throttle at raw value</label><output id="thrFullO"></output>
+      <input id="thrFull" type="range" min="10" max="200" step="1" value="40" style="grid-column:1/3"></div>
+    <p class="hint">Throttle byte from the bike. Blips on the stand read up to ~44, so 40 = full. Raise it after a real ride if the "on throttle" sound comes in too early.</p>
+    <div class="sl"><label for="offset">RPM offset</label><output id="offsetO"></output>
+      <input id="offset" type="range" min="-1500" max="1500" step="50" value="0" style="grid-column:1/3"></div>
+    <p class="hint">Shifts which part of the Godzilla build plays at a given RPM. The bank's idle layer is 1,500 rpm; your bike idles ~1,800.</p>
+  </details>
+</div>
+
+<div class="card">
+  <details><summary>Log</summary>
+    <div class="row"><button id="copyLog">Copy log</button><button id="clrLog">Clear</button></div>
+    <div id="log"></div>
+  </details>
+</div>
+
+<div class="warnbox" id="nobt" style="display:none">This browser can't do Web Bluetooth. On iPhone use <b>BEACIO</b>; on Android use <b>Chrome</b>. You can still test the sound with the sliders.</div>
+
+<p class="hint">Sound engine adapted from markeasting/engine-audio (MIT licence, Mark Oosting). Godzilla bank: your tuning of 30 Nov 2026.</p>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const clamp=(x,a,b)=>Math.min(Math.max(x,a),b);
+const lin=(x,a,b)=>clamp((x-a)/(b-a),0,1);
+
+// ---------- log ----------
+const logLines=[];let logDirty=false;
+function log(m,c){const t=new Date().toISOString().substr(11,8);logLines.push('<span class="dim">'+t+'</span> <span class="'+(c||'')+'">'+m+'</span>');if(logLines.length>200)logLines.splice(0,logLines.length-200);logDirty=true;}
+$('copyLog').onclick=()=>{const t=logLines.map(s=>s.replace(/<[^>]+>/g,'')).join('\n');navigator.clipboard.writeText('e-Rev Live v1 log\n'+t).then(()=>log('copied','ok')).catch(()=>log('copy failed','er'));};
+$('clrLog').onclick=()=>{logLines.length=0;logDirty=true;};
+
+// ---------- settings (persisted) ----------
+const S={vol:0,smooth:120,thrFull:40,offset:0};
+try{Object.assign(S,JSON.parse(localStorage.getItem('erev-live')||'{}'));}catch(e){}
+const saveS=()=>{try{localStorage.setItem('erev-live',JSON.stringify(S));}catch(e){}};
+function bindSlider(id,key,fmt,onchg){const el=$(id),o=$(id+'O');el.value=S[key];const f=()=>{S[key]=+el.value;o.textContent=fmt(S[key]);saveS();onchg&&onchg();};el.oninput=f;o.textContent=fmt(S[key]);}
+bindSlider('vol','vol',v=>(v>0?'+':'')+v+' dB',()=>setMasterVol());
+bindSlider('smooth','smooth',v=>v+' ms');
+bindSlider('thrFull','thrFull',v=>String(v));
+bindSlider('offset','offset',v=>(v>0?'+':'')+v+' rpm');
+const simR=$('simRpm'),simT=$('simThr');
+const simFmt=()=>{$('simRpmO').textContent=(+simR.value).toLocaleString()+' rpm';$('simThrO').textContent=simT.value+'%';};
+simR.oninput=simT.oninput=simFmt;simFmt();
+
+// =====================================================================
+// SOUND ENGINE — ported from e-Rev Engine Sounds (recipe banks + layered crossfade)
+// =====================================================================
+const GODZILLA={clip:'godzilla.mp3',start:.45,end:11,window:1.31,speed:1,idle:1500,high:10000,limiter:10500,layers:7,pitch:300,blend:800,gain:3.5};
+
+async function decodeMono(buf){
+  const OAC=window.OfflineAudioContext||window.webkitOfflineAudioContext,oc=new OAC(1,44100,44100);
+  const ab=await new Promise((res,rej)=>{const p=oc.decodeAudioData(buf.slice(0),res,rej);if(p&&p.then)p.then(res,rej);});
+  const d=new Float32Array(ab.length);
+  for(let c=0;c<ab.numberOfChannels;c++){const ch=ab.getChannelData(c);for(let i=0;i<ch.length;i++)d[i]+=ch[i]/ab.numberOfChannels;}
+  return{data:d,sampleRate:ab.sampleRate,duration:ab.duration};
+}
+function rng(seed){return()=>(seed=seed*1664525+1013904223>>>0,seed/4294967296);}
+// seamless non-repeating loop: overlapping sine-windowed slices from random spots in [start,start+win]
+function blendLoop(src,sr,start,win,speed,blendMs,outSec,seed){
+  const n=Math.round(outSec*sr),tail=Math.round(.3*sr),acc=new Float32Array(n+tail),r=rng(seed);
+  let gs=blendMs/1000,span=gs*speed;if(span>win*.8){span=win*.8;gs=span/speed;}
+  const g=Math.max(64,Math.round(gs*sr)),hop=Math.floor(g/2),w=new Float32Array(g);
+  for(let i=0;i<g;i++)w[i]=Math.sin(Math.PI*i/(g-1));
+  const room=Math.max(0,win-span);let prev=-1;
+  for(let o=-hop;o<n+tail;o+=hop){
+    let t=start+r()*room;
+    if(prev>=0&&room>.05&&Math.abs(t-prev)<room*.15)t=start+(t-start+room*.5)%room;
+    prev=t;const s0=t*sr;
+    for(let i=0;i<g;i++){const k=o+i;if(k<0||k>=acc.length)continue;const p=s0+i*speed,m=Math.floor(p);if(m+1>=src.length)break;const f=p-m;acc[k]+=w[i]*(src[m]*(1-f)+src[m+1]*f);}
+  }
+  const out=new Float32Array(n);out.set(acc.subarray(0,n));
+  for(let i=0;i<tail;i++){const x=i/tail;out[i]=acc[i]*Math.sin(x*Math.PI/2)+acc[n+i]*Math.cos(x*Math.PI/2);}
+  return out;
+}
+function lowpass(x,sr,fc){const y=new Float32Array(x.length),a=1-Math.exp(-2*Math.PI*fc/sr);let s=0;for(let p=0;p<2;p++)for(let i=0;i<x.length;i++){s+=a*(x[i]-s);if(p)y[i]=s;}return y;}
+
+let ctx=null,master=null,bank=null,soundOn=false;
+function toBuf(d,sr){const b=ctx.createBuffer(1,d.length,sr);b.copyToChannel?b.copyToChannel(d,0):b.getChannelData(0).set(d);return b;}
+async function buildBank(rc,progress){
+  const raw=await fetch(rc.clip).then(r=>{if(!r.ok)throw new Error('could not load '+rc.clip);return r.arrayBuffer();});
+  const {data,sampleRate:sr,duration}=await decodeMono(raw);
+  const L=Math.max(2,rc.layers),win=Math.min(rc.window,duration-.05),s0=Math.max(0,Math.min(rc.start,duration-win)),s1=Math.max(s0,Math.min(rc.end-win,duration-win-.01));
+  const loops=[],rpms=[];
+  for(let i=0;i<L;i++){const f=i/(L-1);loops.push(blendLoop(data,sr,s0+f*(s1-s0),win,rc.speed,rc.blend,6,1234+i*77));rpms.push(Math.round(rc.idle+f*(rc.high-rc.idle)));progress&&progress(i+1,L+1);await new Promise(r=>setTimeout(r,0));}
+  const rms=loops.map(x=>{let s=0;for(let i=0;i<x.length;i++)s+=x[i]*x[i];return Math.sqrt(s/x.length);}).sort((a,b)=>a-b);
+  const k=Math.pow(10,(-12+(rc.gain||0))/20)/(rms[Math.floor(rms.length/2)]||1e-6);
+  for(const x of loops)for(let i=0;i<x.length;i++){const v=x[i]*k,a=Math.abs(v);x[i]=a<=.8?v:Math.sign(v)*(.8+.2*Math.tanh((a-.8)/.2));}
+  const voices={};
+  const mk=(d,rpm,vol)=>{const src=ctx.createBufferSource();src.buffer=toBuf(d,sr);src.loop=true;const g=ctx.createGain();g.gain.value=0;src.connect(g).connect(master);src.start();return{src,g,rpm,vol};};
+  loops.forEach((x,i)=>{voices['on_'+i]=mk(x,rpms[i],1);voices['off_'+i]=mk(lowpass(x,sr,6000),rpms[i],.85);});
+  const top=loops[L-1],lim=new Float32Array(top.length),per=Math.round(sr/16);
+  for(let i=0;i<lim.length;i++)lim[i]=top[i]*((i%per)/per<.55?1:.15);
+  voices.limiter=mk(lim,0,.6);
+  progress&&progress(L+1,L+1);
+  const limiter=rc.limiter||rc.high+500;
+  return{voices,layers:rpms,limiter,soft:limiter-150,pitch:(rc.pitch||50)/1000};
+}
+function setMasterVol(){if(master)master.gain.setTargetAtTime(Math.pow(10,S.vol/20),ctx.currentTime,.05);}
+// equal-power layered crossfade, exactly as the sound app
+function applySound(rpm,thr){
+  if(!bank)return;const b=bank,n=b.layers;
+  const on=Math.cos((1-thr)*.5*Math.PI),off=Math.cos(thr*.5*Math.PI);
+  const limG=lin(rpm,b.soft*.93,b.limiter);
+  const c=clamp(rpm,n[0],n[n.length-1]);let f=0;while(f<n.length-2&&c>n[f+1])f++;
+  const o=(c-n[f])/(n[f+1]-n[f]);
+  for(let d=0;d<n.length;d++){
+    const m=d===f?Math.cos(o*.5*Math.PI):d===f+1?Math.sin(o*.5*Math.PI):0;
+    for(const [key,gt] of [['on_'+d,on],['off_'+d,off]]){const v=b.voices[key];v.src.detune.value=(rpm-v.rpm)*b.pitch;v.g.gain.value=m*gt*v.vol;}
+  }
+  b.voices.limiter.g.gain.value=limG*b.voices.limiter.vol;
+}
+function silence(){if(!bank)return;for(const v of Object.values(bank.voices))v.g.gain.value=0;}
+
+$('sndBtn').onclick=async()=>{
+  if(soundOn){soundOn=false;silence();if(ctx)ctx.suspend().catch(()=>{});$('sndBtn').textContent='Start sound';setSnd();return;}
+  try{
+    if(!ctx){
+      const AC=window.AudioContext||window.webkitAudioContext;ctx=new AC();
+      try{if(navigator.audioSession)navigator.audioSession.type='playback';}catch(e){}
+      master=ctx.createGain();master.connect(ctx.destination);setMasterVol();
+    }
+    if(ctx.state==='suspended')await ctx.resume();
+    if(!bank){
+      $('sndBtn').disabled=true;
+      bank=await buildBank(GODZILLA,(d,t)=>{$('sndMsg').textContent='Building Godzilla bank… '+Math.round(100*d/t)+'%';});
+      $('sndBtn').disabled=false;$('sndMsg').textContent='Godzilla bank ready ('+bank.layers.length+' layers, '+bank.layers[0]+'–'+bank.layers[bank.layers.length-1]+' rpm).';
+      $('limTxt').textContent=bank.limiter.toLocaleString();
+      log('sound bank built','ok');
+    }
+    soundOn=true;$('sndBtn').textContent='Stop sound';setSnd();
+  }catch(e){$('sndBtn').disabled=false;$('sndMsg').textContent='Sound failed: '+e.message;log('sound failed: '+e.message,'er');}
+};
+function setSnd(){const el=$('sndState');el.textContent=soundOn?'sound on':'sound off';el.className='src'+(soundOn?' live':'');}
+// keep audio alive when the page comes back
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&soundOn&&ctx&&ctx.state!=='running')ctx.resume().catch(()=>{});});
+
+// =====================================================================
+// BIKE LINK — same protocol as probe v8 (Nordic UART, 0xAA login, 058A/058B heartbeat)
+// =====================================================================
+const SVC='6e400001-b5a3-f393-e0a9-e50e24dcca9e',TX='6e400002-b5a3-f393-e0a9-e50e24dcca9e',RX='6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+const QRP=[7,14,20,0,12,17,6,22,2,13,10,1,16,19,8,21,23,5,15,3,9,18,4,11];
+const START_BYTES=new Set([0x55,0x56,0x59,0x5a,0x5b,0x60,0x61,0x62,0x6a,0x6b,0x6c,0x6e,0xa6,0xa9,0xaa]);
+const enc=new TextEncoder();
+const setDot=(id,s)=>{$(id).className='dot'+(s?' '+s:'');};
+let phoneId;try{phoneId=localStorage.getItem('erev-pid');}catch(e){}
+if(!phoneId||phoneId.length!==32){phoneId=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('').toUpperCase();try{localStorage.setItem('erev-pid',phoneId);}catch(e){}}
+
+function descramble(s){s=s.trim().toUpperCase();if(s.length!==24)throw new Error('need 24 characters (got '+s.length+')');let o='';for(let i=0;i<24;i++)o+=s[QRP[i]];if(!/^[0-9A-F]{14}[0-9]{6}[0-9]{4}$/.test(o))throw new Error("that doesn't look like the CCU QR code");return{ccuId:o.slice(0,14),passkey:o.slice(14,20)};}
+let creds=null;
+try{const q=localStorage.getItem('erev-qr');if(q){$('qr').value=q;$('remember').checked=true;}}catch(e){}
+function readQR(){try{creds=descramble($('qr').value);$('qrOut').innerHTML='<span class="ok">QR OK</span> · CCU '+creds.ccuId+' · passkey hidden';
+  try{if($('remember').checked)localStorage.setItem('erev-qr',$('qr').value.trim());else localStorage.removeItem('erev-qr');}catch(e){}return true;}
+  catch(e){creds=null;$('qrOut').innerHTML='<span class="er">'+e.message+'</span>';return false;}}
+$('qr').oninput=()=>{if($('qr').value.trim().length===24)readQR();};
+$('remember').onchange=()=>{try{if($('remember').checked&&creds)localStorage.setItem('erev-qr',$('qr').value.trim());if(!$('remember').checked)localStorage.removeItem('erev-qr');}catch(e){}};
+if($('qr').value)readQR();
+
+let counter=0;
+function checksum(b){let s=0;for(const x of b)s+=x&255;return(256-(s&255))&255;}
+function frame(start,count,locals){const body=[start,count,...locals,(counter++)&255];return new Uint8Array([...body,checksum(body)]);}
+function authFrame(){const loc=new Uint8Array(56);loc[0]=0x7F;loc[1]=0x00;loc[2]=53;loc.set(enc.encode(creds.ccuId),3);loc.set(enc.encode(creds.passkey),17);loc.set(enc.encode(phoneId),23);loc[55]=1;return frame(0xAA,1,[...loc]);}
+let hbBattery=100;
+try{if(navigator.getBattery)navigator.getBattery().then(b=>{const u=()=>hbBattery=Math.round(b.level*100);u();b.addEventListener('levelchange',u);});}catch(e){}
+function frame058A(){const d=new Date(),y=d.getFullYear();return frame(0xA6,1,[0x05,0x8A,8,(y>>8)&255,y&255,d.getMonth()+1,d.getDate(),d.getHours(),d.getMinutes(),d.getSeconds(),Math.min(100,hbBattery)<<1]);}
+function frame058B(){return frame(0xA6,1,[0x05,0x8B,2,0,0]);}
+
+let device=null,txc=null,rxc=null,userOut=false,reconnecting=false,hbTimer=null,hb2=null,authAt=0;
+let sendQ=Promise.resolve();
+function send(bytes){const p=sendQ.then(async()=>{if(!txc)return;if(txc.properties.writeWithoutResponse){try{await txc.writeValueWithoutResponse(bytes);return;}catch(e){}}await txc.writeValue(bytes);}).catch(e=>log('send failed: '+(e&&e.message),'er'));sendQ=p;return p;}
+function hbTick(){if(!txc||!device||!device.gatt.connected)return;send(frame058A());hb2=setTimeout(()=>send(frame058B()),100);}
+function startHB(){stopHB();hbTick();hbTimer=setInterval(hbTick,1000);}
+function stopHB(){if(hbTimer){clearInterval(hbTimer);hbTimer=null;}if(hb2){clearTimeout(hb2);hb2=null;}}
+
+async function setupLink(){
+  const server=await device.gatt.connect();setDot('dConn','on');
+  const s=await server.getPrimaryService(SVC);txc=await s.getCharacteristic(TX);rxc=await s.getCharacteristic(RX);
+  await rxc.startNotifications();rxc.addEventListener('characteristicvaluechanged',onNotify);
+  rxbuf=new Uint8Array(0);
+  await new Promise(r=>setTimeout(r,250));
+  counter=0;await send(authFrame());log('login sent','dim');
+}
+$('connect').onclick=async()=>{
+  if(!navigator.bluetooth){$('nobt').style.display='block';return;}
+  if(!readQR())return;
+  userOut=false;keepAwake();
+  try{
+    device=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'YSCCU'}],optionalServices:[SVC]});
+    device.addEventListener('gattserverdisconnected',onDisc);
+    log('bike chosen','ok');await setupLink();
+    $('disc').disabled=false;$('connect').disabled=true;
+  }catch(e){log('connect failed: '+(e&&e.message||'cancelled'),'er');setDot('dConn','err');}
+};
+$('disc').onclick=()=>{userOut=true;stopHB();if(device&&device.gatt.connected)device.gatt.disconnect();$('connect').disabled=false;$('disc').disabled=true;};
+function onDisc(){
+  stopHB();txc=null;setDot('dConn','err');setDot('dAuth');setDot('dData');live.ok=false;
+  log('disconnected'+(authAt?' after '+((Date.now()-authAt)/1000).toFixed(1)+' s':''),'er');authAt=0;
+  if(!userOut&&device)reconnectLoop();else{$('connect').disabled=false;$('disc').disabled=true;}
+}
+async function reconnectLoop(){
+  if(reconnecting)return;reconnecting=true;
+  for(let i=1;i<=60&&!userOut;i++){setDot('dConn','warn');try{await setupLink();log('reconnected','ok');reconnecting=false;return;}catch(e){await new Promise(r=>setTimeout(r,700));}}
+  reconnecting=false;log('gave up reconnecting — toggle ignition OFF→ON, then Connect','er');$('connect').disabled=false;
+}
+
+let rxbuf=new Uint8Array(0);
+function onNotify(e){const v=new Uint8Array(e.target.value.buffer);const m=new Uint8Array(rxbuf.length+v.length);m.set(rxbuf);m.set(v,rxbuf.length);rxbuf=m;parse();}
+function parse(){
+  let guard=0;
+  while(rxbuf.length>=5&&guard++<80){
+    const start=rxbuf[0];if(!START_BYTES.has(start)){rxbuf=rxbuf.slice(1);continue;}
+    const count=rxbuf[1];let p=2,ok=true;const locals=[];
+    for(let i=0;i<count;i++){if(p+3>rxbuf.length){ok=false;break;}const id=(rxbuf[p]<<8)|rxbuf[p+1],len=rxbuf[p+2];if(p+3+len>rxbuf.length){ok=false;break;}locals.push({id,data:rxbuf.slice(p+3,p+3+len)});p+=3+len;}
+    if(!ok||p+2>rxbuf.length)break;
+    const end=p+2;let s=0;for(let i=0;i<end;i++)s+=rxbuf[i];
+    if((s&255)!==0){rxbuf=rxbuf.slice(1);continue;}
+    handleFrame(start,locals);rxbuf=rxbuf.slice(end);
+  }
+  if(rxbuf.length>600)rxbuf=new Uint8Array(0);
+}
+// live bike state
+const live={ok:false,rpm:0,thrRaw:0,gear:0x80,speed:0,cool:null,batt:null,t:0};
+function handleFrame(start,locals){
+  for(const l of locals){
+    if(l.id===0x7F01){const ok=l.data[0]!==0&&l.data[0]!==0xff;setDot('dAuth',ok?'on':'err');log(ok?'logged in ✓ — heartbeat on':'login refused (check QR)',ok?'ok':'er');if(ok){authAt=Date.now();startHB();}}
+    else if(l.id===0x0001&&l.data.length>=20){
+      const d=l.data;live.rpm=(d[0]<<8)|d[1];live.speed=d[2];live.thrRaw=d[8];live.gear=d[19];live.batt=d[6]*18.75/256;live.cool=d[14]-30;live.t=performance.now();live.ok=true;setDot('dData','on');
+    }
+  }
+}
+
+let wakeLock=null;
+async function keepAwake(){try{wakeLock=await navigator.wakeLock.request('screen');}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(device||soundOn))keepAwake();});
+
+// =====================================================================
+// MAIN LOOP — pick source, smooth, drive sound + dashboard
+// =====================================================================
+let sRpm=0,sThr=0,last=performance.now(),uiT=0;
+const gearTxt=g=>g===0x80?'N':(g>=1&&g<=6?String(g):(g===0?'–':'0x'+g.toString(16)));
+function loop(now){
+  const dt=Math.min(.1,(now-last)/1000);last=now;
+  const sim=$('simOn').checked;
+  const stale=!live.ok||now-live.t>3000;
+  let tRpm,tThr,src;
+  if(sim){tRpm=+simR.value;tThr=+simT.value/100;src='sim';}
+  else if(!stale){tRpm=live.rpm;tThr=clamp(live.thrRaw/S.thrFull,0,1);src='live';}
+  else{tRpm=0;tThr=0;src='none';}
+  const tau=S.smooth/1000,a=tau>0?1-Math.exp(-dt/tau):1;
+  sRpm+=(tRpm-sRpm)*a;sThr+=(tThr-sThr)*(tau>0?1-Math.exp(-dt/Math.max(.04,tau*.6)):1);
+  if(soundOn&&bank){
+    if(src==='none'||sRpm<300)silence();          // engine off / no data → quiet
+    else applySound(Math.max(0,sRpm+S.offset),sThr);
+  }
+  if(now-uiT>50){uiT=now;
+    $('rpm').textContent=Math.round(src==='none'?0:sRpm).toLocaleString();
+    $('rpmBar').style.width=(100*clamp(sRpm/12000,0,1))+'%';
+    $('thrBar').style.width=(100*sThr)+'%';$('thrTxt').textContent=Math.round(sThr*100)+'%'+(src==='live'?' (raw '+live.thrRaw+')':'');
+    $('gear').textContent=src==='live'?gearTxt(live.gear):(src==='sim'?'S':'–');
+    $('spd').textContent=src==='live'?live.speed:'0';
+    $('cool').textContent=src==='live'&&live.cool!=null?live.cool:'–';
+    $('batt').textContent=src==='live'&&live.batt!=null?live.batt.toFixed(1):'–';
+    const el=$('src');el.textContent=src==='live'?'bike live':src==='sim'?'sliders':'no data';el.className='src'+(src==='live'?' live':src==='sim'?' sim':'');
+    $('limMark').style.left=(100*(bank?bank.limiter:10500)/12000)+'%';
+    if(logDirty){$('log').innerHTML=logLines.join('\n');$('log').scrollTop=1e9;logDirty=false;}
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+if(!navigator.bluetooth)$('nobt').style.display='block';
+log('e-Rev Live v1 ready','dim');
+}
+</script>
+</body>
+</html>

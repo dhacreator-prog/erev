@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>e-Rev Bike Probe</title>
+<title>e-Rev Bike Probe v2</title>
 <style>
 :root{color-scheme:dark;--bg:#070b14;--panel:#0d1424;--line:#1c2742;--ink:#e8eefc;--mute:#8d99b6;--blue:#2a63ff;--cyan:#4fe3ff;--red:#ff4d4d;--grn:#2eff5e;--amb:#ffb020}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,system-ui,Segoe UI,Roboto,sans-serif;padding:max(10px,env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom))}
-h1{font:800 22px/1.1 system-ui;margin:4px 0 2px;letter-spacing:.01em}
+h1{font:800 22px/1.1 system-ui;margin:4px 0 2px}
 .sub{color:var(--mute);font-size:13px;margin:0 0 12px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
 .card h2{font:700 13px system-ui;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin:0 0 10px}
@@ -19,20 +19,19 @@ button{font:700 15px system-ui;min-height:48px;padding:0 16px;border-radius:12px
 button.pri{background:linear-gradient(180deg,#2a63ff,#1b3fb3);border-color:#3b72ff}
 button.go{background:linear-gradient(180deg,#2eff5e,#13b23e);border-color:#2eff5e;color:#03140a}
 button:disabled{opacity:.4}
-.row{display:flex;flex-wrap:wrap;gap:0}
+.row{display:flex;flex-wrap:wrap;gap:0;align-items:center}
 .pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--mute);background:#0a1020;border:1px solid var(--line);border-radius:999px;padding:4px 10px;margin:2px 6px 2px 0}
 .dot{width:8px;height:8px;border-radius:50%;background:#555}
 .dot.on{background:var(--grn)}.dot.err{background:var(--red)}.dot.warn{background:var(--amb)}
-.big{font:800 clamp(40px,14vw,72px)/1 ui-monospace,monospace;text-align:center;letter-spacing:.02em}
+.big{font:800 clamp(40px,14vw,72px)/1 ui-monospace,monospace;text-align:center}
 .biglbl{text-align:center;color:var(--mute);font-size:12px;letter-spacing:.2em;text-transform:uppercase;margin-top:2px}
 table{width:100%;border-collapse:collapse;font:13px ui-monospace,monospace}
 th,td{text-align:left;padding:6px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
 th{color:var(--mute);font-weight:600;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
 td.val{text-align:right;font-variant-numeric:tabular-nums}
-tr.moved td{color:var(--cyan)}
-tr.moved{background:rgba(79,227,255,.07)}
-#log{font:12px/1.45 ui-monospace,monospace;background:#05080f;border:1px solid var(--line);border-radius:10px;padding:10px;height:280px;overflow:auto;white-space:pre-wrap;word-break:break-all}
-.tx{color:var(--amb)}.rx{color:var(--cyan)}.ok{color:var(--grn)}.er{color:var(--red)}.dim{color:var(--mute)}
+tr.moved td{color:var(--cyan)}tr.moved{background:rgba(79,227,255,.07)}
+#log{font:12px/1.45 ui-monospace,monospace;background:#05080f;border:1px solid var(--line);border-radius:10px;padding:10px;height:300px;overflow:auto;white-space:pre-wrap;word-break:break-all}
+.tx{color:var(--amb)}.rx{color:var(--cyan)}.ok{color:var(--grn)}.er{color:var(--red)}.dim{color:var(--mute)}.hl{color:#fff;font-weight:700}
 .hint{color:var(--mute);font-size:12px;margin:6px 0 0}
 details{margin-top:6px}summary{cursor:pointer;color:var(--cyan);font-size:13px;padding:6px 0}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -41,256 +40,227 @@ code{background:#0a1020;padding:1px 5px;border-radius:5px;font-size:12px}
 </style>
 </head>
 <body>
-<h1>e-Rev bike probe</h1>
-<p class="sub">Connects to the R15's CCU over Bluetooth, logs in with your QR, and shows the live data so we can find RPM. Open in <b>Chrome (Android)</b> or <b>Bluefy (iPhone)</b>. Everything stays on your phone.</p>
+<h1>e-Rev bike probe <span style="color:var(--mute);font-size:14px">v2</span></h1>
+<p class="sub">v2 talks on the bike's real Yamaha service and runs the proper login handshake. Open in <b>Chrome (Android)</b> or <b>Bluefy (iPhone)</b>. Everything stays on your phone.</p>
 
 <div class="card">
   <h2>1 · Your bike's QR</h2>
-  <label>The 24-character code from the CCU's QR sticker (stays on this device, never sent anywhere)</label>
+  <label>The 24-character code from the CCU's QR sticker</label>
   <input id="qr" type="text" inputmode="latin" autocomplete="off" spellcheck="false" placeholder="24 characters" maxlength="40">
   <div class="row" style="margin-top:8px"><button id="decode">Decode</button></div>
   <div id="qrOut" class="hint"></div>
 </div>
 
 <div class="card">
-  <h2>2 · Connect</h2>
+  <h2>2 · Connect &amp; run</h2>
   <div class="row">
     <span class="pill"><span id="dBt" class="dot"></span>Bluetooth</span>
     <span class="pill"><span id="dConn" class="dot"></span>Connected</span>
+    <span class="pill"><span id="dSvc" class="dot"></span>Yamaha service</span>
     <span class="pill"><span id="dAuth" class="dot"></span>Logged in</span>
   </div>
   <div class="row" style="margin-top:8px">
     <button id="connect" class="pri" disabled>Connect to bike</button>
-    <button id="hs" disabled>Run login</button>
-    <button id="sub" disabled>Subscribe data</button>
+    <button id="auto" class="go" disabled>Run full sequence</button>
     <button id="disc" disabled>Disconnect</button>
+  </div>
+  <div class="row" style="margin-top:4px">
+    <button id="bAppId" disabled>1· App&nbsp;ID</button>
+    <button id="bLogin" disabled>2· Login</button>
+    <button id="bCan" disabled>3· Subscribe CAN</button>
+    <button id="bVeh" disabled>3· Subscribe VehInfo</button>
   </div>
   <div id="connMsg" class="hint"></div>
 </div>
 
 <div class="card">
   <div class="big" id="rpmBig">—</div>
-  <div class="biglbl">likely RPM (highlighted row below)</div>
+  <div class="biglbl">likely RPM (highlighted row)</div>
 </div>
 
 <div class="card">
   <h2>3 · Live signals</h2>
-  <p class="hint">Blip the throttle. The value that jumps is RPM. Tap a row to mark it as RPM.</p>
-  <table><thead><tr><th>Signal id</th><th>raw bytes</th><th class="val">int BE</th><th class="val">int LE</th><th class="val">min</th><th class="val">max</th></tr></thead><tbody id="rows"></tbody></table>
+  <p class="hint">After login + subscribe, blip the throttle. The value that jumps is RPM. Tap a row to mark it.</p>
+  <table><thead><tr><th>source</th><th>id</th><th>raw</th><th class="val">BE</th><th class="val">LE</th><th class="val">min</th><th class="val">max</th></tr></thead><tbody id="rows"></tbody></table>
 </div>
 
 <div class="card">
   <h2>4 · Log</h2>
   <div class="row"><button id="copyLog">Copy log</button><button id="clrLog">Clear</button><button id="clrStats">Reset min/max</button></div>
-  <p class="hint">After a connect + login + a few throttle blips, tap <b>Copy log</b> and paste it back to me — that's how we lock the last protocol details.</p>
+  <p class="hint">After a run + a few blips, tap <b>Copy log</b> and paste it back to me.</p>
   <div id="log"></div>
 </div>
 
 <div class="card">
-  <details><summary>Advanced · send a raw frame</summary>
-    <div class="grid2">
-      <div><label>opcode (decimal)</label><input id="rawOp" type="number" value="315"></div>
-      <div><label>payload (hex, optional)</label><input id="rawPl" type="text" placeholder="e.g. 1a020a02"></div>
+  <details><summary>Advanced · GATT map &amp; raw send</summary>
+    <div class="row"><button id="bMap" disabled>Re-list services</button></div>
+    <div class="grid2" style="margin-top:8px">
+      <div><label>simple opcode (dec)</label><input id="rawOp" type="number" value="2"></div>
+      <div><label>payload (hex)</label><input id="rawPl" type="text" placeholder="01 00001234"></div>
     </div>
-    <div class="row" style="margin-top:8px"><button id="rawSend" disabled>Send frame</button></div>
-    <p class="hint">Frame = [opcode u16][reqId u32][len u16][payload], big-endian. Use this when I ask you to try a specific value.</p>
+    <div class="row" style="margin-top:8px"><button id="rawSimple" disabled>Send simple</button><button id="rawDdt" disabled>Send via DDT</button></div>
   </details>
 </div>
 
-<div class="warnbox" id="nobt" style="display:none">This browser can't do Web Bluetooth. On iPhone use the <b>Bluefy</b> app; on Android use <b>Chrome</b>. Safari and in-app browsers won't work.</div>
+<div class="warnbox" id="nobt" style="display:none">This browser can't do Web Bluetooth. On iPhone use <b>Bluefy</b>; on Android use <b>Chrome</b>.</div>
 
 <script>
 {
 const $=id=>document.getElementById(id);
-// ---- constants from the Yamaha app ----
-const NUS   ='6e400001-b5a3-f393-e0a9-e50e24dcca9e';
-const NUS_RX='6e400002-b5a3-f393-e0a9-e50e24dcca9e'; // phone writes here
-const NUS_TX='6e400003-b5a3-f393-e0a9-e50e24dcca9e'; // bike notifies here
-const OP={LibVersion:1,ConnectAppId:2,AuthV2Req:257,AuthV2Res:258,VehInfoIntervalReq:272,VehInfoRes:271,VehInfoSupportIdReq:294,VehInfoSupportIdRes:295,CanReq:275,CanRes:276,CanIntervalReq:315,AliveReq:309,IgnitionReq:311};
+// ---- Yamaha CCU GATT (from the app) ----
+const SVC   ='afa2cdf4-eccf-46a7-a5ea-9da428c0157a'; // service (a.a)
+const C_CMD ='b606c7f9-e5a1-4e75-b313-2a920054a8eb'; // simple command WRITE   (a.b)
+const C_RESP='9c810d26-b605-4306-8c1c-755a1ba3066c'; // command response NOTIFY (a.c)
+const C_DREQ='56851826-a090-4f6a-a5df-d1776520f74a'; // DDT header/request WRITE (a.f)
+const C_DSTA='75ab2788-87f6-4f61-ba9c-6f85a12600d1'; // DDT status READ+NOTIFY   (a.e)
+const C_DDAT='e998aeab-ea8f-4063-83aa-2017c1a44484'; // DDT data WRITE            (a.g)
+// extra characteristics to subscribe for logging
+const EXTRA=['ab8d233a-cc58-4932-b397-a3751911e021','77808451-e42f-4f6b-83ed-3ab44aa3d16a','347456ee-a588-4dd5-bd98-62be3672e27a','e974b9a1-fa31-43c6-91ae-09931f3f6ef1','56dc2d58-cbe1-4ba9-a104-e9b8eb4da95c','7690eef4-f3a1-11ec-b939-0242ac120002','1a1a7a79-3d72-42a1-b084-843058453068'];
+const ALLSVC=[SVC,'6e400001-b5a3-f393-e0a9-e50e24dcca9e']; // declare for discovery
+const OP={ConnectAppId:2,AuthV2Req:257,AuthV2Res:258,VehInfoIntervalReq:272,VehInfoRes:271,VehInfoSupportIdReq:294,VehInfoSupportIdRes:295,CanReq:275,CanRes:276,CanIntervalReq:315};
 const APP_ID=4660;
 const QRP=[7,14,20,0,12,17,6,22,2,13,10,1,16,19,8,21,23,5,15,3,9,18,4,11];
-// engine-speed CAN candidate ids (VH_EG_speed) + a few neighbours seen in the app
 const CAN_IDS=[0x020A,0x0278,0x0216,0x023A,0x023E,0x0245];
 
-let device,server,rxChar,txChar,reqId=1,authOK=false,wakeLock=null;
-let rxBuf=new Uint8Array(0);
-const stats={}; // id -> {last,min,max,len}
+let device,server,svc,chars={},playing=false,rid=0,wakeLock=null;
+let statusWaiters=[];
+const stats={};let rpmKey=null;
 
-// ---- logging ----
-function log(msg,cls){const d=$('log');const t=new Date().toISOString().substr(11,12);d.innerHTML+=`<span class="dim">${t}</span> <span class="${cls||''}">${msg}</span>\n`;d.scrollTop=d.scrollHeight;}
-const hex=b=>[...b].map(x=>x.toString(16).padStart(2,'0')).join('');
-function setDot(id,s){const d=$(id);d.className='dot'+(s?' '+s:'');}
-
-// ---- QR decode ----
-function descramble(s){
-  s=s.trim().toUpperCase();
-  if(s.length!==24) throw new Error('need exactly 24 characters (got '+s.length+')');
-  let o='';for(let i=0;i<24;i++)o+=s[QRP[i]];
-  if(!/^[0-9A-F]{14}[0-9]{6}[0-9]{4}$/.test(o)) throw new Error('decoded format looks wrong: '+o);
-  return {ccuId:o.slice(0,14),passkey:o.slice(14,20),full:o};
-}
-let creds=null;
-$('decode').onclick=()=>{
-  try{creds=descramble($('qr').value);
-    $('qrOut').innerHTML='<span class="ok">OK.</span> CCU id <code>'+creds.ccuId+'</code> · passkey <code>'+creds.passkey.replace(/./g,'•')+'</code> (hidden). Ready to connect.';
-    log('QR decoded. ccuId='+creds.ccuId+' passkey=('+creds.passkey.length+' digits)','ok');
-    $('connect').disabled=false;
-  }catch(e){$('qrOut').innerHTML='<span class="er">'+e.message+'</span>';creds=null;}
-};
-
-// ---- bytes/frame helpers ----
+const log=(m,c)=>{const d=$('log');d.innerHTML+=`<span class="dim">${new Date().toISOString().substr(11,12)}</span> <span class="${c||''}">${m}</span>\n`;d.scrollTop=d.scrollHeight;};
+const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+const setDot=(id,s)=>{$(id).className='dot'+(s?' '+s:'');};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const nextRid=()=>{rid=(rid%250)+1;return rid;};
 const enc=new TextEncoder();
-function frame(op,payload){
-  payload=payload||new Uint8Array(0);
-  const b=new Uint8Array(8+payload.length);const dv=new DataView(b.buffer);
-  dv.setUint16(0,op,false);dv.setUint32(2,reqId,false);dv.setUint16(6,payload.length,false);
-  b.set(payload,8);reqId=(reqId+1)&0xffffffff;return b;
-}
-// minimal protobuf
-function vInt(n){const o=[];while(n>127){o.push((n&127)|128);n>>>=7;}o.push(n);return o;}
-function pbVarint(field,val){return [ (field<<3)|0, ...vInt(val) ];}
-function pbBytes(field,bytes){return [ (field<<3)|2, ...vInt(bytes.length), ...bytes ];}
-function pbPacked(field,vals){const inner=[];vals.forEach(v=>inner.push(...vInt(v)));return [ (field<<3)|2, ...vInt(inner.length), ...inner ];}
+const short=(n)=>[(n>>8)&255,n&255];
 
-async function write(bytes,label){
-  if(!rxChar)return;
-  log('TX '+(label||'')+' ['+bytes.length+'B] '+hex(bytes),'tx');
-  // chunk to be safe (BLE default MTU can be small); 180B is safe after negotiation
-  const CH=180;
-  for(let i=0;i<bytes.length;i+=CH){
-    const part=bytes.slice(i,i+CH);
-    if(rxChar.writeValueWithoutResponse) {try{await rxChar.writeValueWithoutResponse(part);continue;}catch(e){}}
-    await rxChar.writeValue(part);
-  }
-}
+// ---- QR ----
+function descramble(s){s=s.trim().toUpperCase();if(s.length!==24)throw new Error('need 24 chars (got '+s.length+')');let o='';for(let i=0;i<24;i++)o+=s[QRP[i]];if(!/^[0-9A-F]{14}[0-9]{6}[0-9]{4}$/.test(o))throw new Error('decoded format wrong: '+o);return{ccuId:o.slice(0,14),passkey:o.slice(14,20)};}
+let creds=null;
+$('decode').onclick=()=>{try{creds=descramble($('qr').value);$('qrOut').innerHTML='<span class="ok">OK.</span> CCU id <code>'+creds.ccuId+'</code> · passkey hidden.';log('QR ok ccuId='+creds.ccuId,'ok');$('connect').disabled=false;}catch(e){$('qrOut').innerHTML='<span class="er">'+e.message+'</span>';creds=null;}};
 
-// ---- connect ----
+// ---- connect & discover ----
 $('connect').onclick=async()=>{
   if(!navigator.bluetooth){$('nobt').style.display='block';return;}
   try{
-    log('Requesting device… pick your bike (name usually starts YCCU)','dim');
-    device=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[NUS]});
-    log('Chosen: '+(device.name||'(no name)')+' id='+device.id,'dim');
+    log('Requesting device…','dim');
+    device=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:ALLSVC.concat([C_CMD,C_RESP,C_DREQ,C_DSTA,C_DDAT]).concat(EXTRA)});
+    log('Chosen: '+(device.name||'(no name)'),'dim');
     device.addEventListener('gattserverdisconnected',onDisc);
-    server=await device.gatt.connect();setDot('dConn','on');$('connMsg').textContent='Connected to '+(device.name||'device')+'.';
-    log('GATT connected','ok');
-    const svc=await server.getPrimaryService(NUS);
-    rxChar=await svc.getCharacteristic(NUS_RX);
-    txChar=await svc.getCharacteristic(NUS_TX);
-    await txChar.startNotifications();
-    txChar.addEventListener('characteristicvaluechanged',onNotify);
-    log('Notifications on. Ready to log in.','ok');
-    $('hs').disabled=false;$('disc').disabled=false;$('rawSend').disabled=false;$('sub').disabled=false;
+    server=await device.gatt.connect();setDot('dConn','on');log('GATT connected','ok');
+    await mapGatt();
+    enableButtons(true);
     keepAwake();
   }catch(e){log('Connect failed: '+e.message,'er');setDot('dConn','err');}
 };
 $('disc').onclick=()=>{if(device&&device.gatt.connected)device.gatt.disconnect();};
-function onDisc(){setDot('dConn','err');setDot('dAuth');authOK=false;log('Disconnected','er');$('hs').disabled=$('sub').disabled=$('rawSend').disabled=true;}
+function onDisc(){setDot('dConn','err');setDot('dSvc');setDot('dAuth');log('Disconnected','er');enableButtons(false);}
+function enableButtons(on){['auto','disc','bAppId','bLogin','bCan','bVeh','bMap','rawSimple','rawDdt'].forEach(id=>$(id).disabled=!on);}
 
-// ---- notifications / reassembly ----
-function onNotify(e){
+async function mapGatt(){
+  log('Listing services…','dim');
+  let services=[];
+  try{services=await server.getPrimaryServices();}catch(e){log('getPrimaryServices failed: '+e.message,'er');}
+  for(const s of services){
+    log('service '+s.uuid,'hl');
+    let cs=[];try{cs=await s.getCharacteristics();}catch(e){continue;}
+    for(const c of cs){
+      const p=c.properties,tags=[p.read&&'read',p.write&&'write',p.writeWithoutResponse&&'wNR',p.notify&&'notify',p.indicate&&'indicate'].filter(Boolean).join(',');
+      log('  char '+c.uuid+'  ['+tags+']','dim');
+      chars[c.uuid]=c;
+    }
+  }
+  if(chars[SVC]||services.some(s=>s.uuid===SVC)){setDot('dSvc','on');}else{setDot('dSvc',chars[C_CMD]?'on':'warn');}
+  // subscribe to every notifiable characteristic
+  const want=[C_RESP,C_DSTA,...EXTRA];
+  for(const u of Object.keys(chars)){
+    const c=chars[u];
+    if(c.properties.notify||c.properties.indicate){
+      try{await c.startNotifications();c.addEventListener('characteristicvaluechanged',e=>onNotify(u,e));log('subscribed '+u.slice(0,8),'ok');}
+      catch(e){log('subscribe failed '+u.slice(0,8)+': '+e.message,'er');}
+    }
+  }
+  setDot('dSvc', chars[C_CMD]?'on':'err');
+  $('connMsg').textContent=chars[C_CMD]?'Yamaha service found. Ready to run.':'Yamaha command characteristic NOT found — see the service list in the log.';
+}
+
+// ---- notifications ----
+function onNotify(uuid,e){
   const v=new Uint8Array(e.target.value.buffer);
-  // append and try to parse frames [op2][req4][len2][payload]
-  const merged=new Uint8Array(rxBuf.length+v.length);merged.set(rxBuf);merged.set(v,rxBuf.length);rxBuf=merged;
-  log('RX raw ['+v.length+'B] '+hex(v),'rx');
-  parseFrames();
+  const tag=uuid===C_RESP?'RESP':uuid===C_DSTA?'DDT-STATUS':uuid.slice(0,8);
+  log('RX ['+tag+'] '+hex(v),'rx');
+  if(uuid===C_DSTA){statusWaiters.slice().forEach(w=>w(v));}
+  if(uuid===C_RESP)handleResp(v);
+  else tryParseCan(uuid,v); // some models stream data on other chars
 }
-function parseFrames(){
-  while(rxBuf.length>=8){
-    const dv=new DataView(rxBuf.buffer,rxBuf.byteOffset,rxBuf.length);
-    const op=dv.getUint16(0,false),rid=dv.getUint32(2,false),len=dv.getUint16(6,false);
-    if(rxBuf.length<8+len)break;
-    const payload=rxBuf.slice(8,8+len);
-    rxBuf=rxBuf.slice(8+len);
-    handleFrame(op,rid,payload);
-  }
-  // guard against runaway if framing is wrong
-  if(rxBuf.length>4096){log('(clearing '+rxBuf.length+'B unparsed — framing may differ; see raw above)','dim');rxBuf=new Uint8Array(0);}
+function handleResp(v){
+  if(v.length<2)return;
+  const op=(v[0]<<8)|v[1];
+  const name=Object.keys(OP).find(k=>OP[k]===op)||('op0x'+op.toString(16));
+  log('  = '+name,'hl');
+  if(op===OP.AuthV2Res){const ok=v[2]===1;setDot('dAuth',ok?'on':'err');log(ok?'LOGIN OK ✓✓✓':'login REJECTED','+'+(ok?'ok':'er'));}
+  if(op===OP.CanRes||op===OP.VehInfoRes)parseIdData(v.slice(2),'RESP');
 }
-function handleFrame(op,rid,payload){
-  const name=Object.keys(OP).find(k=>OP[k]===op)||('op'+op);
-  log('  parsed '+name+' req='+rid+' len='+payload.length+' '+hex(payload),'rx');
-  if(op===OP.AuthV2Res){authOK=(payload[0]===1)||(payload.length>0&&payload[payload.length-1]===1);
-    setDot('dAuth',authOK?'on':'err');log(authOK?'LOGIN OK ✓':'login rejected','+'+(authOK?'ok':'er'));}
-  if(op===OP.CanRes||op===OP.VehInfoRes){parseIdData(payload);}
+// ---- DDT send (chunked) ----
+function waitStatus(pred,ms){return new Promise((res,rej)=>{const to=setTimeout(()=>{statusWaiters=statusWaiters.filter(w=>w!==h);rej(new Error('status timeout'));},ms||4000);const h=v=>{if(pred(v)){clearTimeout(to);statusWaiters=statusWaiters.filter(w=>w!==h);res(v);}};statusWaiters.push(h);});}
+async function ddtSend(payload,label){
+  const id=nextRid();const len=payload.length;
+  log('DDT '+(label||'')+' id='+id+' len='+len+' ['+hex(payload)+']','tx');
+  if(!chars[C_DREQ]||!chars[C_DDAT]||!chars[C_DSTA]){log('DDT characteristics missing','er');return;}
+  // 1. CheckInactive: read status, expect [0,...]
+  try{const st=new Uint8Array((await chars[C_DSTA].readValue()).buffer);log('  status read '+hex(st),'dim');}catch(e){log('  status read failed '+e.message,'er');}
+  // 2. header -> DREQ : [id, len>>16, len>>8, len]
+  const actW=waitStatus(v=>v.length>=2&&v[0]===1&&v[1]===id,4000);
+  await chars[C_DREQ].writeValue(new Uint8Array([id,(len>>16)&255,(len>>8)&255,len&255]));
+  log('  header sent, waiting active…','dim');
+  await actW; log('  active','ok');
+  // 3. data chunks -> DDAT : [id, off>>16, off>>8, off, ...chunk]
+  const CH=180;let off=0;
+  const doneW=waitStatus(v=>v.length>=2&&v[0]===0&&v[1]===0,5000);
+  while(off<len){const chunk=payload.slice(off,Math.min(off+CH,len));const pkt=new Uint8Array(4+chunk.length);pkt[0]=id;pkt[1]=(off>>16)&255;pkt[2]=(off>>8)&255;pkt[3]=off&255;pkt.set(chunk,4);await chars[C_DDAT].writeValue(pkt);off+=chunk.length;}
+  log('  all data sent, waiting done…','dim');
+  await doneW; log('  DDT complete ✓','ok');
 }
-// McCanResponse { repeated IdData data_list=3 } IdData{ int32 id=1; bytes data=2 }
-function parseIdData(buf){
-  let i=0;
-  while(i<buf.length){
-    const tag=buf[i++];const field=tag>>3,wt=tag&7;
-    if(wt===2){let len=0,sh=0;while(buf[i]&128){len|=(buf[i++]&127)<<sh;sh+=7;}len|=(buf[i++]&127)<<sh;
-      const sub=buf.slice(i,i+len);i+=len;
-      if(field===3||field===4){ // data_list entry
-        let j=0,id=null,data=null;
-        while(j<sub.length){const t2=sub[j++],f2=t2>>3,w2=t2&7;
-          if(w2===0){let val=0,s2=0;while(sub[j]&128){val|=(sub[j++]&127)<<s2;s2+=7;}val|=(sub[j++]&127)<<s2;if(f2===1)id=val;}
-          else if(w2===2){let l2=0,s3=0;while(sub[j]&128){l2|=(sub[j++]&127)<<s3;s3+=7;}l2|=(sub[j++]&127)<<s3;const d=sub.slice(j,j+l2);j+=l2;if(f2===2)data=d;}
-          else break;
-        }
-        if(id!=null&&data)updateSignal(id,data);
-      }
-    } else if(wt===0){while(buf[i]&128)i++;i++;} else break;
-  }
+// ---- simple send ----
+async function simpleSend(op,payload,label){
+  const b=new Uint8Array(2+payload.length);b[0]=(op>>8)&255;b[1]=op&255;b.set(payload,2);
+  log('TX simple '+(label||'')+' ['+hex(b)+']','tx');
+  if(!chars[C_CMD]){log('no command char','er');return;}
+  if(chars[C_CMD].properties.writeWithoutResponse){try{await chars[C_CMD].writeValueWithoutResponse(b);return;}catch(e){}}
+  await chars[C_CMD].writeValue(b);
 }
-function intBE(d){let n=0;for(const b of d)n=(n*256)+b;return n;}
-function intLE(d){let n=0;for(let i=d.length-1;i>=0;i--)n=(n*256)+d[i];return n;}
-let rpmId=null;
-function updateSignal(id,data){
-  const be=intBE(data),le=intLE(data);
-  let s=stats[id];if(!s){s={min:be,max:be};stats[id]=s;}
-  s.last=data;s.be=be;s.le=le;s.min=Math.min(s.min,be);s.max=Math.max(s.max,be);
-  renderRows();
-}
-function renderRows(){
-  const ids=Object.keys(stats).map(Number).sort((a,b)=>a-b);
-  $('rows').innerHTML=ids.map(id=>{
-    const s=stats[id],moved=(s.max-s.min)>8;
-    const idh='0x'+id.toString(16).toUpperCase();
-    return `<tr data-id="${id}" class="${id===rpmId?'moved':(moved?'moved':'')}"><td>${idh} (${id})</td><td>${hex(s.last)}</td><td class="val">${s.be}</td><td class="val">${s.le}</td><td class="val">${s.min}</td><td class="val">${s.max}</td></tr>`;
-  }).join('');
-  if(rpmId!=null&&stats[rpmId])$('rpmBig').textContent=stats[rpmId].be.toLocaleString();
-  $('rows').querySelectorAll('tr').forEach(tr=>tr.onclick=()=>{rpmId=+tr.dataset.id;log('marked '+tr.dataset.id+' as RPM','ok');renderRows();});
-}
+// ---- handshake steps ----
+async function sendAppId(){const id=nextRid();await simpleSend(OP.ConnectAppId,new Uint8Array([id,(APP_ID>>24)&255,(APP_ID>>16)&255,(APP_ID>>8)&255,APP_ID&255]),'ConnectAppId');}
+async function sendLogin(){if(!creds){log('decode QR first','er');return;}const pl=new Uint8Array([...short(OP.AuthV2Req),...enc.encode(creds.ccuId),...enc.encode(creds.passkey)]);await ddtSend(pl,'AuthV2');}
+function pbPacked(f,vals){const inner=[];vals.forEach(v=>{let n=v;while(n>127){inner.push((n&127)|128);n>>>=7;}inner.push(n);});return [(f<<3)|2,inner.length,...inner];}
+function pbVar(f,v){const o=[(f<<3)|0];while(v>127){o.push((v&127)|128);v>>>=7;}o.push(v);return o;}
+async function sendCan(){const pl=new Uint8Array([...short(OP.CanIntervalReq),...pbPacked(3,CAN_IDS),...pbVar(4,50)]);await ddtSend(pl,'CanIntervalReq');}
+async function sendVeh(){const pl=new Uint8Array([...short(OP.VehInfoSupportIdReq),...pbVar(3,0)]);await ddtSend(pl,'VehInfoSupportIdReq');}
+$('bAppId').onclick=()=>sendAppId();
+$('bLogin').onclick=()=>sendLogin();
+$('bCan').onclick=()=>sendCan();
+$('bVeh').onclick=()=>sendVeh();
+$('bMap').onclick=()=>mapGatt();
+$('auto').onclick=async()=>{try{await sendAppId();await sleep(400);await sendLogin();await sleep(600);await sendCan();await sleep(400);await sendVeh();log('sequence done — blip the throttle now','hl');}catch(e){log('sequence error: '+e.message,'er');}};
 
-// ---- handshake ----
-$('hs').onclick=async()=>{
-  if(!creds){log('decode the QR first','er');return;}
-  // ConnectAppId: best guess = protobuf {1: APP_ID} ; also try raw u16 if that fails (see Advanced)
-  await write(frame(OP.ConnectAppId,new Uint8Array(pbVarint(1,APP_ID))),'ConnectAppId(pb id='+APP_ID+')');
-  await sleep(150);
-  // AuthV2: best guess = protobuf {1: ccuId ascii bytes, 2: passkey ascii bytes}
-  const pl=[...pbBytes(1,enc.encode(creds.ccuId)),...pbBytes(2,enc.encode(creds.passkey))];
-  await write(frame(OP.AuthV2Req,new Uint8Array(pl)),'AuthV2(ccuId+passkey)');
-  log('login sent — watch for AuthV2Res with success byte','dim');
-};
-// ---- subscribe ----
-$('sub').onclick=async()=>{
-  // CanIntervalRequest { id_list=3 (packed), interval=4 }  interval ms
-  const interval=50;
-  const pl=[...pbPacked(3,CAN_IDS),...pbVarint(4,interval)];
-  await write(frame(OP.CanIntervalReq,new Uint8Array(pl)),'CanIntervalReq ids='+CAN_IDS.map(x=>'0x'+x.toString(16)).join(',')+' @'+interval+'ms');
-  // also ask vehicle-info support id list (some models stream RPM there)
-  await sleep(150);
-  await write(frame(OP.VehInfoSupportIdReq,new Uint8Array(pbVarint(3,0))),'VehInfoSupportIdReq');
-  log('subscribe sent — if nothing streams, try blipping and watch RX raw; we may need different ids','dim');
-};
+// ---- CAN parse ----
+function parseIdData(buf,src){let i=0;while(i<buf.length){const tag=buf[i++],f=tag>>3,w=tag&7;if(w===2){let l=0,s=0;while(buf[i]&128){l|=(buf[i++]&127)<<s;s+=7;}l|=(buf[i++]&127)<<s;const sub=buf.slice(i,i+l);i+=l;if(f===3||f===4){let j=0,id=null,data=null;while(j<sub.length){const t=sub[j++],f2=t>>3,w2=t&7;if(w2===0){let v=0,s2=0;while(sub[j]&128){v|=(sub[j++]&127)<<s2;s2+=7;}v|=(sub[j++]&127)<<s2;if(f2===1)id=v;}else if(w2===2){let l2=0,s3=0;while(sub[j]&128){l2|=(sub[j++]&127)<<s3;s3+=7;}l2|=(sub[j++]&127)<<s3;const d=sub.slice(j,j+l2);j+=l2;if(f2===2)data=d;}else break;}if(id!=null&&data)upd(src,id,data);}}else if(w===0){while(buf[i]&128)i++;i++;}else break;}}
+function tryParseCan(uuid,v){/* placeholder: if a model streams raw id/data on another char, we at least log raw above */}
+const be=d=>{let n=0;for(const x of d)n=n*256+x;return n;};
+const le=d=>{let n=0;for(let i=d.length-1;i>=0;i--)n=n*256+d[i];return n;};
+function upd(src,id,data){const key=src+':'+id;let s=stats[key];const b=be(data);if(!s){s={src,id,min:b,max:b};stats[key]=s;}s.last=data;s.be=b;s.le=le(data);s.min=Math.min(s.min,b);s.max=Math.max(s.max,b);render();}
+function render(){const ks=Object.keys(stats);$('rows').innerHTML=ks.map(k=>{const s=stats[k],moved=(s.max-s.min)>8;return `<tr data-k="${k}" class="${k===rpmKey||moved?'moved':''}"><td>${s.src}</td><td>0x${s.id.toString(16)}</td><td>${hex(s.last)}</td><td class="val">${s.be}</td><td class="val">${s.le}</td><td class="val">${s.min}</td><td class="val">${s.max}</td></tr>`;}).join('');if(rpmKey&&stats[rpmKey])$('rpmBig').textContent=stats[rpmKey].be.toLocaleString();$('rows').querySelectorAll('tr').forEach(tr=>tr.onclick=()=>{rpmKey=tr.dataset.k;render();});}
+
 // ---- raw ----
-$('rawSend').onclick=async()=>{
-  const op=+$('rawOp').value;const h=$('rawPl').value.replace(/[^0-9a-fA-F]/g,'');
-  const pl=new Uint8Array(h.length/2);for(let i=0;i<pl.length;i++)pl[i]=parseInt(h.substr(i*2,2),16);
-  await write(frame(op,pl),'raw op='+op);
-};
-
-$('copyLog').onclick=()=>{navigator.clipboard.writeText($('log').innerText).then(()=>log('(log copied)','ok')).catch(()=>{});};
+$('rawSimple').onclick=()=>{const op=+$('rawOp').value,h=$('rawPl').value.replace(/[^0-9a-fA-F]/g,'');const pl=new Uint8Array(h.length/2);for(let i=0;i<pl.length;i++)pl[i]=parseInt(h.substr(i*2,2),16);simpleSend(op,pl,'raw');};
+$('rawDdt').onclick=()=>{const op=+$('rawOp').value,h=$('rawPl').value.replace(/[^0-9a-fA-F]/g,'');const body=new Uint8Array(h.length/2);for(let i=0;i<body.length;i++)body[i]=parseInt(h.substr(i*2,2),16);ddtSend(new Uint8Array([...short(op),...body]),'raw');};
+$('copyLog').onclick=()=>navigator.clipboard.writeText($('log').innerText).then(()=>log('(copied)','ok')).catch(()=>{});
 $('clrLog').onclick=()=>$('log').innerHTML='';
-$('clrStats').onclick=()=>{for(const k in stats)delete stats[k];rpmId=null;renderRows();$('rpmBig').textContent='—';};
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+$('clrStats').onclick=()=>{for(const k in stats)delete stats[k];rpmKey=null;render();$('rpmBig').textContent='—';};
 async function keepAwake(){try{wakeLock=await navigator.wakeLock.request('screen');}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')keepAwake();});
-
-if(!navigator.bluetooth){$('nobt').style.display='block';setDot('dBt','err');}else{setDot('dBt','on');}
-log('ready. decode QR → connect → run login → subscribe → blip throttle.','dim');
+if(!navigator.bluetooth){$('nobt').style.display='block';setDot('dBt','err');}else setDot('dBt','on');
+log('v2 ready. decode QR → connect → run full sequence → blip throttle → copy log.','dim');
 }
 </script>
 </body>

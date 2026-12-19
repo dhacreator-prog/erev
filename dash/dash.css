@@ -143,17 +143,18 @@ summary{cursor:pointer;font:800 11px var(--font);letter-spacing:.24em;color:var(
 .ign.run svg{filter:drop-shadow(0 0 6px var(--good))}
 .ign.demo{border-color:#8a4dff;background:radial-gradient(circle at 30% 30%,#24104a,#0c0518);color:#b88cff;box-shadow:0 0 14px rgba(138,77,255,.35)}
 
-/* on-dash cue */
-.toast{position:fixed;left:50%;top:calc(max(8px,env(safe-area-inset-top)) + 118px);z-index:15;transform:translate(-50%,-14px);opacity:0;pointer-events:none;
-  min-width:240px;max-width:calc(100vw - 32px);padding:12px 18px;border-radius:16px;background:rgba(10,10,14,.92);border:1px solid var(--line);
-  text-align:center;transition:opacity .25s,transform .25s;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
-.toast.show{opacity:1;transform:translate(-50%,0)}
-.toast b{display:block;font:900 italic 17px var(--font);letter-spacing:.08em;text-transform:uppercase}
-.toast span{font:700 11px var(--font);letter-spacing:.12em;color:var(--mute);text-transform:uppercase}
-.toast.ok{border-color:#3fd6ff;box-shadow:0 0 30px rgba(63,214,255,.3)}.toast.ok b{color:#3fd6ff}
-.toast.run{border-color:var(--good);box-shadow:0 0 30px rgba(46,255,94,.35)}.toast.run b{color:var(--good)}
+/* on-dash cue — slides over the sound tabs for a moment, never over the gauge */
+.segWrap{position:relative}
+.toast{position:absolute;inset:0;z-index:3;display:flex;align-items:center;justify-content:center;gap:12px;padding:0 14px;border-radius:14px;
+  background:rgba(10,10,14,.97);border:1px solid var(--line);opacity:0;transform:translateY(-6px);pointer-events:none;transition:opacity .25s,transform .25s;overflow:hidden;white-space:nowrap}
+.toast.show{opacity:1;transform:none}
+.toast b{font:900 italic 15px var(--font);letter-spacing:.08em;text-transform:uppercase}
+.toast span{font:700 10px var(--font);letter-spacing:.12em;color:var(--mute);text-transform:uppercase;overflow:hidden;text-overflow:ellipsis}
+.toast.ok{border-color:#3fd6ff;box-shadow:0 0 24px rgba(63,214,255,.3)}.toast.ok b{color:#3fd6ff}
+.toast.run{border-color:var(--good);box-shadow:0 0 24px rgba(46,255,94,.35)}.toast.run b{color:var(--good)}
 .toast.warn{border-color:#ffb020}.toast.warn b{color:#ffb020}
 .toast.demo{border-color:#8a4dff}.toast.demo b{color:#b88cff}
+@media (max-width:420px){.toast span{display:none}}
 
 /* demo drawer */
 .demoFab{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 4px);z-index:12;display:flex;align-items:center;gap:8px;
@@ -168,6 +169,15 @@ summary{cursor:pointer;font:800 11px var(--font);letter-spacing:.24em;color:var(
 .demoHead span{flex:1;font:700 10px var(--font);letter-spacing:.1em;color:var(--mute);text-transform:uppercase}
 .demoHead .icon{width:34px;height:32px}
 #app{padding-bottom:calc(max(10px,env(safe-area-inset-bottom)) + 64px)}
-@media (orientation:landscape) and (max-height:560px){#app{grid-template-rows:auto auto 1fr auto;padding-bottom:max(10px,env(safe-area-inset-bottom))}
-  .drawer{left:auto;right:12px;bottom:12px;width:min(460px,52vw);border-radius:20px;border-bottom:1px solid #3a2568}
+@media (orientation:landscape) and (max-height:560px){#app{grid-template-rows:auto auto auto 1fr auto;padding-bottom:max(10px,env(safe-area-inset-bottom))}
+  .themes{align-self:start}.demoFab{position:static;grid-column:2;grid-row:5;justify-self:end;box-shadow:none}
+  .drawer{left:auto;right:12px;bottom:max(10px,env(safe-area-inset-bottom));width:calc((100vw - 36px)*.425);border-radius:18px;border-bottom:1px solid #3a2568}
+  .drawer .controls{min-height:64px}
+  #app.demoOpen{padding-bottom:max(10px,env(safe-area-inset-bottom))}
   .demoFab{bottom:max(14px,env(safe-area-inset-bottom))}}
+
+#app.demoOpen{padding-bottom:calc(var(--drawerH,190px) + 6px)}
+#app.demoOpen .themes{display:none}
+@media (max-height:780px){.startIn{gap:6px}.brand.big{font-size:42px}.tag{margin:0}.card{padding:10px 14px}.card b{font-size:16px}
+  .themePick{max-width:380px;margin:0 auto;width:100%}.go{margin-top:6px;min-height:54px}.start h3{margin-top:4px}}
+@media (orientation:landscape) and (max-height:560px){#app.demoOpen{padding-bottom:max(10px,env(safe-area-inset-bottom))}}

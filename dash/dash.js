@@ -34,12 +34,13 @@ let demo=false,demoAt=-1e9;
 function setIgn(on){
   ign=on;$('app').classList.toggle('off',!on);
   if(on){if(status==='ready')startEngine(true);else if(status==='idle')loadProfile(S.profile);
-    if(!B.active()&&!demo)setTimeout(()=>{if(ign&&!B.active()&&!demo)toast('Ignition on','connect your bike · or open DEMO','warn');},SWEEP+100);}
+  }
   else{if(demo)setDemo(false);}
   applyVolume(false);
 }
 function setDemo(on){
   demo=on;$('demo').classList.toggle('open',on);$('demoFab').classList.toggle('on',on);keys.thr=keys.brk=false;
+  document.documentElement.style.setProperty('--drawerH',$('demo').offsetHeight+'px');$('app').classList.toggle('demoOpen',on);
   if(on){if(!ign)setIgn(true);if(status==='ready'){vehicle.engine.init(PROFILES[S.profile].engine);vehicle.drivetrain.gear=0;vehicle.drivetrain.omega=0;demoAt=performance.now()+(cranking(performance.now())?SWEEP:0);}toast('Demo','touch controls drive the sound','demo');}
   else if(B.active())toast('Back to your R15','bike data drives the sound','ok');
 }
@@ -168,7 +169,7 @@ function drawApex(c,w,h,T){
 
 // THEME 2 — HYPER: glowing 270° arc with gradient sweep
 function drawHyper(c,w,h,T){
-  const cxp=w/2,cy=h*.55,R=Math.min(w*.42,h*.44),a0=.75*Math.PI,sweep=1.5*Math.PI,ang=v=>a0+sweep*clamp(v/T.max,0,1),lw=R*.11;
+  const R=Math.min(w*.42,h/2.3),cxp=w/2,cy=h*.5+R*.04,a0=.75*Math.PI,sweep=1.5*Math.PI,ang=v=>a0+sweep*clamp(v/T.max,0,1),lw=R*.11;
   c.lineCap='round';
   c.beginPath();c.arc(cxp,cy,R,a0,a0+sweep);c.strokeStyle='rgba(255,255,255,.07)';c.lineWidth=lw;c.stroke();
   c.beginPath();c.arc(cxp,cy,R+lw*.95,ang(T.red),a0+sweep);c.strokeStyle='rgba(255,40,90,.85)';c.lineWidth=lw*.25;c.stroke();
@@ -198,7 +199,7 @@ function drawHyper(c,w,h,T){
 let needle={p:0,v:0},carbon=null;
 function carbonPat(c){if(carbon)return carbon;const o=document.createElement('canvas');o.width=o.height=8;const g=o.getContext('2d');g.fillStyle='#16140f';g.fillRect(0,0,8,8);g.fillStyle='#1f1c16';g.fillRect(0,0,4,4);g.fillRect(4,4,4,4);g.fillStyle='rgba(255,255,255,.03)';g.fillRect(0,0,4,1);g.fillRect(4,4,4,1);carbon=c.createPattern(o,'repeat');return carbon;}
 function drawClassic(c,w,h,T,dt){
-  const cxp=w/2,cy=h*.52,R=Math.min(w*.44,h*.46),a0=.75*Math.PI,sweep=1.5*Math.PI,ang=v=>a0+sweep*clamp(v/T.max,0,1);
+  const R=Math.min(w*.44,h/2.24),cxp=w/2,cy=h*.5,a0=.75*Math.PI,sweep=1.5*Math.PI,ang=v=>a0+sweep*clamp(v/T.max,0,1);
   // sprung needle (slight overshoot like a real gauge)
   const tgt=clamp(T.rpm,0,T.max),k=180,damp=22;needle.v+=(k*(tgt-needle.p)-damp*needle.v)*dt;needle.p+=needle.v*dt;
   if(!isFinite(needle.p))needle={p:tgt,v:0};
@@ -233,7 +234,7 @@ function drawClassic(c,w,h,T,dt){
 
 // THEME 4 — PULSE: radial equaliser ring that breathes with the revs
 function drawPulse(c,w,h,T){
-  const cxp=w/2,cy=h*.52,R=Math.min(w*.44,h*.44),N=64,a0=.7*Math.PI,sweep=1.6*Math.PI;
+  const R=Math.min(w*.44,h/2.4),cxp=w/2,cy=h*.5+R*.06,N=64,a0=.7*Math.PI,sweep=1.6*Math.PI;
   const breathe=.5+.5*Math.sin(T.now/1000*(4+12*T.frac)*Math.PI);
   // throttle halo
   const halo=c.createRadialGradient(cxp,cy,R*.2,cxp,cy,R*1.1);halo.addColorStop(0,'rgba(198,255,0,'+(.04+.16*T.thr)+')');halo.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=halo;c.fillRect(0,0,w,h);
@@ -303,7 +304,8 @@ function ignState(now){
   const prev=lastIgnState;lastIgnState=st;
   const txt={off:'OFF',sweep:'ON',wait:'ON · NO BIKE',ready:'BIKE READY',run:'RUNNING',demo:'DEMO'}[st];
   const btn=$('ignBtn');btn.className='ign '+st;$('ignTxt').textContent=txt;btn.setAttribute('aria-pressed',ign?'true':'false');
-  if((prev==='wait'||prev==='sweep')&&st==='ready')toast('R15 connected','start the engine to hear it','ok');
+  if(prev==='sweep'&&st==='wait')toast('Ignition on','connect your bike · or open DEMO','warn');
+  else if((prev==='wait'||prev==='sweep')&&st==='ready')toast('R15 connected','start the engine to hear it','ok');
   else if((prev==='ready'||prev==='wait'||prev==='sweep')&&st==='run')toast('Engine running','sound is following your R15','run');
   else if(prev==='run'&&st==='ready')toast('Engine off','bike still connected','ok');
   else if((prev==='run'||prev==='ready')&&st==='wait')toast('Bike signal lost','reconnecting…','warn');

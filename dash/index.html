@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#050507">
 <title>e-Rev Dash</title>
-<link rel="stylesheet" href="dash.css">
+<link rel="stylesheet" href="dash.css?v=202612192145">
 </head>
 <body data-theme="apex">
 
@@ -21,7 +21,10 @@
     </div>
   </header>
 
+  <div class="segWrap">
   <nav class="seg" id="profileSeg" aria-label="Sound profile"></nav>
+    <div class="toast" id="toast" role="status" aria-live="polite"><b id="toastT"></b><span id="toastS"></span></div>
+  </div>
 
   <main class="stage">
     <canvas id="gauge" aria-label="Rev counter"></canvas>
@@ -36,7 +39,6 @@
 
   <nav class="themes" id="themeSeg" aria-label="Dashboard theme"></nav>
 
-  <div class="toast" id="toast" role="status" aria-live="polite"><b id="toastT"></b><span id="toastS"></span></div>
 
   <button class="demoFab" id="demoFab" aria-label="Demo controls"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M3.5 10h6M14.5 10h6M12 14.5V21"/></svg><span>DEMO</span></button>
   <section class="drawer" id="demo" aria-label="Demo controls">
@@ -116,8 +118,8 @@
   </div>
 </div>
 
-<script src="engine.js"></script>
-<script src="bike.js"></script>
-<script src="dash.js"></script>
+<script src="engine.js?v=202612192145"></script>
+<script src="bike.js?v=202612192145"></script>
+<script src="dash.js?v=202612192145"></script>
 </body>
 </html>

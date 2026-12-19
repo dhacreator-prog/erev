@@ -6,7 +6,7 @@ const B=window.BIKE;
 const $=id=>document.getElementById(id);
 
 // ---------------- settings ----------------
-const S={profile:'s1',theme:'apex',mode:'exact',map:'scale',bikeIdle:1800,bikeRed:11000,thrFull:40,smooth:120,vol:0};
+const S={input:'manual',profile:'s1',theme:'apex',mode:'exact',map:'scale',bikeIdle:1800,bikeRed:11000,thrFull:40,smooth:120,vol:0};
 try{Object.assign(S,JSON.parse(localStorage.getItem('erev-dash')||'{}'));}catch(e){}
 if(!PROFILES[S.profile])S.profile={bac_mono:'s1',ferr_458:'s2',procar:'s3'}[S.profile]||'s1';
 const save=()=>{try{localStorage.setItem('erev-dash',JSON.stringify(S));}catch(e){}};
@@ -48,13 +48,14 @@ async function loadProfile(k){
 }
 function applyVolume(now){
   const a=vehicle.audio;if(!a||!a.ctx||!a.out)return;
-  const t=performance.now(),engineOff=bikeDriving()&&B.bike.rpm<300,silent=!ign||cranking(t)||engineOff;
+  const t=performance.now(),engineOff=bikeMode()&&(!B.active()||B.bike.rpm<300),silent=!ign||cranking(t)||engineOff;
   const g=silent?0:Math.pow(10,S.vol/20);
   if(now)a.out.gain.value=g;else a.out.gain.setTargetAtTime(g,a.ctx.currentTime,ign?.06:.25);
 }
 document.addEventListener('visibilitychange',()=>{const c=vehicle.audio&&vehicle.audio.ctx;if(!c)return;if(document.hidden){c.state==='running'&&c.suspend().catch(()=>{});}else{c.state==='suspended'&&c.resume().catch(()=>{});}});
 
-const bikeDriving=()=>B.active();
+const bikeMode=()=>S.input==='bike';
+const bikeDriving=()=>bikeMode()&&B.active();
 
 // ---------------- main loop ----------------
 function tick(now){
@@ -62,9 +63,9 @@ function tick(now){
   const dt=Math.min((now-lastT)/1000,.05);lastT=now;
   if(dt>0&&status==='ready'){
     const n=vehicle.engine,d=vehicle.drivetrain;
-    if(!ign||cranking(now)){
+    if(!ign||cranking(now)||(bikeMode()&&!B.active())){
       // engine stopped (or key just turned): spin down, no throttle
-      n.throttle=0;if(!bikeDriving())d.gear=0;
+      n.throttle=0;if(!bikeDriving())d.gear=0;keys.thr=keys.brk=false;
       n.rpm*=Math.exp(-dt*(ign?12:3));if(n.rpm<5)n.rpm=0;n.omega=n.rpm*2*Math.PI/60;n.theta=0;n.prevTheta=0;d.theta=0;d.prevTheta=0;d.omega=0;
       if(vehicle.audio.ctx)n.applySounds(vehicle.audio.samples,0);
     }else if(bikeDriving()){
@@ -109,7 +110,7 @@ function telemetry(now,dt){
   else{gearTxt=d.gear===0?'N':String(d.gear);speed=vehicle.getVelocityKmh();}
   const max=Math.ceil(lim/1000)*1000+1000;
   if(ign&&cranking(now)){const p=(now-ignAt)/SWEEP,e=p<.5?Math.sin(p*Math.PI):Math.sin(p*Math.PI)**1.6;rpm=max*.97*e;dispRpm=0;gearTxt=live?gearTxt:'N';speed=0;}
-  else if(!ign&&!live){gearTxt='–';}
+  else if((!ign&&!live)||(bikeMode()&&!live)){gearTxt='–';}
   const atLim=live&&S.mode==='exact'?rpm>=lim*.985:now<limiterHold;
   return{rpm,max,red,lim,shiftLo:lim*.72,shiftHi:red,frac:clamp(rpm/max,0,1),gearTxt,speed,thr:clamp(n.throttle,0,1),flash:atLim,now,live};
 }
@@ -250,8 +251,11 @@ function draw(now,dt){
   cx.setTransform(DPR,0,0,DPR,0,0);cx.clearRect(0,0,W,H);
   if(W>10&&H>10)DRAW[S.theme](cx,W,H,T,dt||.016);
   $('tpsBar').style.width=(100*T.thr)+'%';$('tpsTxt').textContent=Math.round(T.thr*100)+'%';
-  const live=T.live;$('srcTxt').textContent=live?(S.mode==='exact'?'BIKE · FOLLOW':'BIKE · DRIVE'):'TOUCH';$('srcTxt').className='src'+(live?' live':'');
-  $('controls').hidden=live;$('bikeNote').hidden=!live;
+  const bm=bikeMode();$('controls').hidden=bm;$('bikeNote').hidden=!bm;
+  if(bm){const st=B.bike.state,a=B.active();
+    $('bikeNoteTxt').textContent=a?(B.bike.rpm<300?'Bike connected · start your engine':'Following your R15 · '+(B.bike.hz?B.bike.hz.toFixed(1)+' readings/s':'live'))
+      :st==='off'?'Bike not connected':st==='live'?'Waiting for bike data…':'Connecting to the bike…';
+    $('bikeNoteBtn').hidden=a||st!=='off';$('bikeNote').classList.toggle('live',a);}
 }
 
 // ---------------- theme + profile pickers ----------------
@@ -280,6 +284,16 @@ $('ignBtn').onclick=()=>setIgn(!ign);$('ignOff').onclick=()=>setIgn(true);
 $('app').classList.add('off');
 document.body.dataset.theme=S.theme;renderSeg();window.addEventListener('resize',()=>{if(!$('start').hidden)drawPreviews();});
 
+// ---------------- input mode: MANUAL (touch / keyboard) or BIKE (R15 drives it) ----------------
+function setInput(k){
+  S.input=k;save();lastBikeGear=-1;keys.thr=keys.brk=false;
+  document.querySelectorAll('#inputSeg button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));
+  if(status==='ready'&&ign)startEngine(false);          // clean hand-over between modes
+  if(k==='bike'&&!B.active()&&B.bike.state==='off')openSheet();
+}
+$('inputSeg').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.k!==S.input)setInput(b.dataset.k);};
+$('bikeNoteBtn').onclick=()=>openSheet();
+
 // ---------------- touch + keyboard controls ----------------
 function hold(id,key){const el=$(id);
   const on=e=>{e.preventDefault();keys[key]=true;el.classList.add('down');try{el.setPointerCapture(e.pointerId);}catch(_){}};
@@ -296,7 +310,7 @@ window.addEventListener('keyup',e=>{if(e.code==='KeyW')keys.thr=false;if(e.code=
   if(e.code.startsWith('Digit'))d.changeGear(+e.key);if(e.code==='ArrowUp')d.nextGear();if(e.code==='ArrowDown')d.prevGear();});
 
 // ---------------- settings sheet ----------------
-const openSheet=()=>{$('sheet').hidden=false;};const closeSheet=()=>{$('sheet').hidden=true;};
+function openSheet(){$('sheet').hidden=false;}const closeSheet=()=>{$('sheet').hidden=true;};
 $('setBtn').onclick=openSheet;$('bikeChip').onclick=openSheet;$('closeSheet').onclick=closeSheet;
 $('sheet').onclick=e=>{if(e.target===$('sheet'))closeSheet();};
 function bindNum(id,key){const el=$(id);el.value=S[key];el.onchange=()=>{const v=+el.value;if(isFinite(v)){S[key]=v;save();}};}
@@ -328,7 +342,7 @@ let wasLive=false;
 B.on(bk=>{
   const live=bk.state==='live';
   $('connBtn').disabled=bk.state!=='off';$('discBtn').disabled=bk.state==='off';
-  if(live&&!wasLive)setTimeout(closeSheet,600);   // logged in → show the dash
+  if(live&&!wasLive){if(S.input!=='bike')setInput('bike');setTimeout(closeSheet,600);}   // logged in → bike mode, show the dash
   wasLive=live;
   $('log').innerHTML=bk.log.map(l=>'<span style="opacity:.6">'+l.t+'</span> <span class="'+(l.c||'')+'">'+l.m+'</span>').join('\n');$('log').scrollTop=1e9;
 });
@@ -339,9 +353,10 @@ setInterval(()=>{
   $('bikeChipTxt').textContent=a?'BIKE LIVE':st==='connecting'?'CONNECTING':st==='login'?'LOGGING IN':st==='reconnecting'?'RECONNECTING':st==='live'?'WAITING':'BIKE';
   $('rRpm').textContent=a?fmt(bk.rpm):'–';$('rThr').textContent=a?Math.round(100*clamp(bk.thrRaw/S.thrFull,0,1))+'%':'–';
   $('rGear').textContent=a?(bk.gearCode===0x80?'N':(B.decodeGear(bk.gearCode)??'?')+' ·'+bk.gearCode.toString(16)):'–';
-  $('rSpd').textContent=a?bk.speed:'–';
+  $('rSpd').textContent=a?bk.speed:'–';$('rHz').textContent=a&&bk.hz?bk.hz.toFixed(1)+' readings per second from the bike':'';
 },200);
 
+document.querySelectorAll('#inputSeg button').forEach(b=>b.classList.toggle('on',b.dataset.k===S.input));
 requestAnimationFrame(tick);
 window.__dash={vehicle,S,get status(){return status;}};
 })();

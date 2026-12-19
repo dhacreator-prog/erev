@@ -31,7 +31,7 @@
 
   <section class="strip">
     <div class="tps"><span>TPS</span><div class="meter"><i id="tpsBar"></i></div><b id="tpsTxt">0%</b></div>
-    <div class="src" id="srcTxt">TOUCH</div>
+    <div class="inSeg" id="inputSeg" role="group" aria-label="Input"><button data-k="manual">MANUAL</button><button data-k="bike">BIKE</button></div>
   </section>
 
   <nav class="themes" id="themeSeg" aria-label="Dashboard theme"></nav>
@@ -42,7 +42,7 @@
     <button class="ctl thr" id="thrBtn"><span>THROTTLE</span></button>
     <button class="ctl shift" id="upBtn" aria-label="Shift up"><b>+</b><span>UP</span></button>
   </section>
-  <section class="bikeNote" id="bikeNote" hidden>Your R15 is driving the sound · touch controls are off</section>
+  <section class="bikeNote" id="bikeNote" hidden><span id="bikeNoteTxt">Bike not connected</span><button class="btn red" id="bikeNoteBtn">Connect bike</button></section>
 </div>
 
 <!-- start screen -->
@@ -75,7 +75,8 @@
         <div><b id="rRpm">–</b><span>RPM</span></div><div><b id="rThr">–</b><span>THROTTLE</span></div>
         <div><b id="rGear">–</b><span>GEAR</span></div><div><b id="rSpd">–</b><span>KM/H</span></div>
       </div>
-      <label for="mode">How the bike drives the sound</label>
+      <p class="msg" id="rHz"></p>
+      <label for="mode">Bike mode style</label>
       <select id="mode">
         <option value="exact">Follow bike RPM (matches your engine)</option>
         <option value="sim">Bike throttle + gear drive the car</option>

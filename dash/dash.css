@@ -123,3 +123,11 @@ summary{cursor:pointer;font:800 11px var(--font);letter-spacing:.24em;color:var(
 @media (max-width:390px){.brand{font-size:19px}.ign{padding:0 10px 0 8px;gap:6px}.chip{padding:0 9px}}
 @media (max-width:440px){.brand small{display:none}.topR{gap:6px}.chip{padding:0 11px;letter-spacing:.1em}}
 @media (max-width:350px){.ign span{display:none}}
+
+.inSeg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px}
+.inSeg button{border:0;background:transparent;border-radius:999px;padding:7px 12px;font:800 10px var(--font);letter-spacing:.16em;color:var(--mute)}
+.inSeg button.on{background:var(--ink);color:#000}
+.inSeg button[data-k=bike].on{background:var(--good);color:#031}
+.bikeNote{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;min-height:clamp(84px,14vh,120px)}
+.bikeNote.live{border-style:solid;border-color:rgba(46,255,94,.4);color:var(--good)}
+.bikeNote .btn{flex:0 0 auto;padding:0 18px}

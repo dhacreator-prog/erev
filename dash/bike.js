@@ -12,7 +12,8 @@ let phoneId;try{phoneId=localStorage.getItem('erev-pid');}catch(e){}
 if(!phoneId||phoneId.length!==32){phoneId=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('').toUpperCase();try{localStorage.setItem('erev-pid',phoneId);}catch(e){}}
 
 const listeners=new Set();
-const bike={state:'off',ok:false,rpm:0,thrRaw:0,gearCode:0x80,gear:0,speed:0,cool:null,batt:null,t:0,log:[]};
+const hzT=[];
+const bike={hz:0,state:'off',ok:false,rpm:0,thrRaw:0,gearCode:0x80,gear:0,speed:0,cool:null,batt:null,t:0,log:[]};
 const emit=()=>listeners.forEach(f=>f(bike));
 function log(m,c){bike.log.push({t:new Date().toISOString().substr(11,8),m,c});if(bike.log.length>150)bike.log.shift();emit();}
 function setState(s){bike.state=s;emit();}
@@ -67,7 +68,7 @@ function decodeGear(c){if(c===0x80)return 0;if(c>=0x81&&c<=0x86)return c-0x80;if
 function onFrame(L){for(const l of L){
   if(l.id===0x7F01){const ok=l.d[0]!==0&&l.d[0]!==0xff;log(ok?'logged in \u2713':'login refused \u2014 check the QR code',ok?'ok':'er');if(ok){authAt=Date.now();startHB();setState('live');}else setState('off');}
   else if(l.id===0x0001&&l.d.length>=20){const d=l.d;bike.rpm=(d[0]<<8)|d[1];bike.speed=d[2];bike.thrRaw=d[8];bike.gearCode=d[19];
-    const gg=decodeGear(d[19]);if(gg!==null)bike.gear=gg;bike.batt=d[6]*18.75/256;bike.cool=d[14]-30;bike.t=performance.now();bike.ok=true;}
+    const gg=decodeGear(d[19]);if(gg!==null)bike.gear=gg;bike.batt=d[6]*18.75/256;bike.cool=d[14]-30;bike.t=performance.now();bike.ok=true;hzT.push(bike.t);while(hzT.length&&bike.t-hzT[0]>3000)hzT.shift();bike.hz=hzT.length>2?(hzT.length-1)*1000/(hzT[hzT.length-1]-hzT[0]):0;}
 }}
 let wl=null;async function awake(){try{wl=await navigator.wakeLock.request('screen');}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&device)awake();});

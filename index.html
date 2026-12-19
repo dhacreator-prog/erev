@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>e-Rev Bike Probe v4</title>
+<title>e-Rev Bike Probe v5</title>
 <style>
 :root{color-scheme:dark;--bg:#070b14;--panel:#0d1424;--line:#1c2742;--ink:#e8eefc;--mute:#8d99b6;--cyan:#4fe3ff;--grn:#2eff5e;--red:#ff4d4d;--amb:#ffb020}
 *{box-sizing:border-box;min-width:0}
@@ -43,7 +43,7 @@ details{margin-top:6px}summary{cursor:pointer;color:var(--cyan);font-size:13px;p
 </style>
 </head>
 <body>
-<h1>e-Rev bike probe <span style="color:var(--mute);font-size:14px">v4</span></h1>
+<h1>e-Rev bike probe <span style="color:var(--mute);font-size:14px">v5</span></h1>
 <p class="sub">Reads your bike's real SCCU telemetry (Nordic UART + 0xAA login). v4 fixes the rev-time crash and adds a byte scanner to find RPM. Open in <b>Chrome (Android)</b> or <b>Bluefy (iPhone)</b>. Everything stays on your phone.</p>
 
 <div class="warnbox">Heads up: logging in registers <b>this</b> phone with the bike. Your official Yamaha app may need its QR re-scanned afterwards to reconnect — that's quick and harmless.</div>
@@ -69,6 +69,8 @@ details{margin-top:6px}summary{cursor:pointer;color:var(--cyan);font-size:13px;p
     <button id="login" class="go" disabled>Log in</button>
     <button id="disc" disabled>Disconnect</button>
   </div>
+  <div class="row" style="margin-top:2px"><button id="connectAll" disabled style="font-size:13px;min-height:40px">Show all devices (if bike not listed)</button></div>
+  <p class="hint"><b>Connect to bike</b> shows only your <code>YSCCU…</code> bike. If the list is empty, close the official Yamaha app, make sure the ignition is ON, then use <b>Show all devices</b>.</p>
   <div id="connMsg" class="hint"></div>
 </div>
 
@@ -132,7 +134,7 @@ if(!phoneId||phoneId.length!==32){phoneId=[...crypto.getRandomValues(new Uint8Ar
 $('pid').textContent=phoneId;
 
 function descramble(s){s=s.trim().toUpperCase();if(s.length!==24)throw new Error('need 24 chars (got '+s.length+')');let o='';for(let i=0;i<24;i++)o+=s[QRP[i]];if(!/^[0-9A-F]{14}[0-9]{6}[0-9]{4}$/.test(o))throw new Error('format wrong: '+o);return{ccuId:o.slice(0,14),passkey:o.slice(14,20)};}
-$('decode').onclick=()=>{try{creds=descramble($('qr').value);$('qrOut').innerHTML='<span class="ok">OK.</span> CCU id <code>'+creds.ccuId+'</code> · passkey hidden.';log('QR ok ccuId='+creds.ccuId,'ok');$('connect').disabled=false;}catch(e){$('qrOut').innerHTML='<span class="er">'+e.message+'</span>';creds=null;}};
+$('decode').onclick=()=>{try{creds=descramble($('qr').value);$('qrOut').innerHTML='<span class="ok">OK.</span> CCU id <code>'+creds.ccuId+'</code> · passkey hidden.';log('QR ok ccuId='+creds.ccuId,'ok');$('connect').disabled=$('connectAll').disabled=false;}catch(e){$('qrOut').innerHTML='<span class="er">'+e.message+'</span>';creds=null;}};
 
 // ---- frame build ----
 function checksum(bytes){let s=0;for(const b of bytes)s+=b&255;return (256-(s&255))&255;}
@@ -158,11 +160,12 @@ async function send(bytes,label){
 }
 
 // ---- connect ----
-$('connect').onclick=async()=>{
+async function doConnect(opts,how){
   if(!navigator.bluetooth){$('nobt').style.display='block';return;}
   try{
-    device=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[SVC]});
-    log('Chosen: '+(device.name||'(no name)'),'dim');
+    log('Opening device picker ('+how+')…','dim');
+    device=await navigator.bluetooth.requestDevice(opts);
+    log('Chosen: '+(device.name||'(name hidden by iOS)'),'ok');
     device.addEventListener('gattserverdisconnected',onDisc);
     server=await device.gatt.connect();setDot('dConn','on');log('GATT connected','ok');
     const s=await server.getPrimaryService(SVC);
@@ -171,8 +174,16 @@ $('connect').onclick=async()=>{
     log('Notifications on. Ready to log in.','ok');
     $('login').disabled=$('disc').disabled=$('rawSend').disabled=$('rawSendAs').disabled=false;
     keepAwake();
-  }catch(e){log('Connect failed: '+(e&&e.message?e.message:'(cancelled or no device picked)'),'er');setDot('dConn','err');}
-};
+  }catch(e){
+    const msg=(e&&e.message)?e.message:'(cancelled or no device picked)';
+    log('Connect failed: '+msg,'er');setDot('dConn','err');
+    if(how==='bike only')log('→ bike not in the filtered list. Make sure the official Yamaha app is CLOSED and the bike ignition is ON, then try "Show all devices".','er');
+  }
+}
+// primary: filter to the bike only (name starts with YSCCU) — clean picker
+$('connect').onclick=()=>doConnect({filters:[{namePrefix:'YSCCU'}],optionalServices:[SVC]},'bike only');
+// fallback: show everything (if iOS hides the name)
+$('connectAll').onclick=()=>doConnect({acceptAllDevices:true,optionalServices:[SVC]},'show all');
 $('disc').onclick=()=>{if(device&&device.gatt.connected)device.gatt.disconnect();};
 function onDisc(){setDot('dConn','err');setDot('dAuth');setDot('dData');log('Disconnected','er');$('login').disabled=$('disc').disabled=$('rawSend').disabled=$('rawSendAs').disabled=true;}
 $('login').onclick=async()=>{if(!creds){log('decode QR first','er');return;}counter=0;await send(authFrame(),'LOGIN 0xAA');log('login sent — waiting for authorize flag (0x5A/0x7F01) then data…','dim');};
@@ -278,7 +289,7 @@ $('clrStats').onclick=()=>{for(const k in stats)delete stats[k];pinnedSig=pinned
 async function keepAwake(){try{wakeLock=await navigator.wakeLock.request('screen');}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')keepAwake();});
 if(!navigator.bluetooth){$('nobt').style.display='block';setDot('dBt','err');}else setDot('dBt','on');
-log('v4 ready. decode QR → connect → log in → rev → watch byte scanner → Copy/Download.','dim');
+log('v5 ready. decode QR → Connect to bike (filtered) → log in → rev → byte scanner → Copy/Download.','dim');
 }
 </script>
 </body>

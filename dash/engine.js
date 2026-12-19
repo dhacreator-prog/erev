@@ -139,20 +139,20 @@ class Vehicle{
   }
 }
 
-// ---- the three original sound profiles (values unchanged) ----
+// ---- the three sound profiles (values unchanged from the original) ----
 const TRANNY={tranny_on:{source:'audio/trany_on.wav',rpm:0,volume:.4},tranny_off:{source:'audio/trany_off.wav',rpm:0,volume:.2}};
 const PROFILES={
-  bac_mono:{name:'BAC Mono',sub:'2.5 L inline-4 · single-seater',
+  s1:{name:'Sound 1',sub:'Raw and light · revs hard',
     engine:{limiter:9000,soft_limiter:8950,limiter_ms:0,inertia:1},drivetrain:{shiftTime:50,damping:16},
-    sounds:{...TRANNY,on_high:{source:'audio/bac_on_high.wav',rpm:1000,volume:.5},on_low:{source:'audio/bac_on_low.wav',rpm:1000,volume:.5},
-      off_high:{source:'audio/bac_off_high.wav',rpm:1000,volume:.5},off_low:{source:'audio/bac_off_low.wav',rpm:1000,volume:.5},limiter:{source:'audio/limiter.wav',volume:.4,rpm:8000}}},
-  ferr_458:{name:'Ferrari 458',sub:'4.5 L V8 · flat-plane crank',
+    sounds:{...TRANNY,on_high:{source:'audio/s1_on_high.wav',rpm:1000,volume:.5},on_low:{source:'audio/s1_on_low.wav',rpm:1000,volume:.5},
+      off_high:{source:'audio/s1_off_high.wav',rpm:1000,volume:.5},off_low:{source:'audio/s1_off_low.wav',rpm:1000,volume:.5},limiter:{source:'audio/limiter.wav',volume:.4,rpm:8000}}},
+  s2:{name:'Sound 2',sub:'Deep and smooth · big scream up top',
     engine:{limiter:8900,soft_limiter:8800,limiter_ms:0,inertia:.8},drivetrain:{shiftTime:10,damping:6},
-    sounds:{...TRANNY,on_high:{source:'audio/f458_on_high.wav',rpm:7700,volume:2.5},on_low:{source:'audio/f458_on_low.wav',rpm:5300,volume:1.5},
-      off_high:{source:'audio/f458_off_high.wav',rpm:7900,volume:1.6},off_low:{source:'audio/f458_off_low.wav',rpm:6900,volume:1.4},limiter:{source:'audio/f458_limiter.wav',volume:1.8,rpm:0}}},
-  procar:{name:'ProCar',sub:'race car · hard-cut limiter',
+    sounds:{...TRANNY,on_high:{source:'audio/s2_on_high.wav',rpm:7700,volume:2.5},on_low:{source:'audio/s2_on_low.wav',rpm:5300,volume:1.5},
+      off_high:{source:'audio/s2_off_high.wav',rpm:7900,volume:1.6},off_low:{source:'audio/s2_off_low.wav',rpm:6900,volume:1.4},limiter:{source:'audio/s2_limiter.wav',volume:1.8,rpm:0}}},
+  s3:{name:'Sound 3',sub:'Race-tuned · hard-cut rev limiter',
     engine:{limiter:9000,soft_limiter:9000,limiter_ms:150},drivetrain:{shiftTime:100,damping:12},
-    sounds:{on_high:{source:'audio/procar_on_high.wav',rpm:8000},on_low:{source:'audio/procar_on_low.wav',rpm:3200},
-      off_high:{source:'audio/procar_off_high.wav',rpm:8430,volume:1.3},off_low:{source:'audio/procar_off_low.wav',rpm:3400,volume:1.3},limiter:{source:'audio/limiter.wav',volume:.5,rpm:8000}}},
+    sounds:{on_high:{source:'audio/s3_on_high.wav',rpm:8000},on_low:{source:'audio/s3_on_low.wav',rpm:3200},
+      off_high:{source:'audio/s3_off_high.wav',rpm:8430,volume:1.3},off_low:{source:'audio/s3_off_low.wav',rpm:3400,volume:1.3},limiter:{source:'audio/limiter.wav',volume:.5,rpm:8000}}},
 };
 window.EREV={Vehicle,AudioManager,PROFILES,clamp,ratio};

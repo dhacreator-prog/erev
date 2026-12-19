@@ -6,9 +6,9 @@ const B=window.BIKE;
 const $=id=>document.getElementById(id);
 
 // ---------------- settings ----------------
-const S={profile:'bac_mono',theme:'apex',mode:'exact',map:'scale',bikeIdle:1800,bikeRed:11000,thrFull:40,smooth:120,vol:0};
+const S={profile:'s1',theme:'apex',mode:'exact',map:'scale',bikeIdle:1800,bikeRed:11000,thrFull:40,smooth:120,vol:0};
 try{Object.assign(S,JSON.parse(localStorage.getItem('erev-dash')||'{}'));}catch(e){}
-if(!PROFILES[S.profile])S.profile='bac_mono';
+if(!PROFILES[S.profile])S.profile={bac_mono:'s1',ferr_458:'s2',procar:'s3'}[S.profile]||'s1';
 const save=()=>{try{localStorage.setItem('erev-dash',JSON.stringify(S));}catch(e){}};
 
 const THEMES={apex:{name:'APEX',dot:'#ff1e1e'},hyper:{name:'HYPER',dot:'#21d4fd'},classic:{name:'CLASSIC',dot:'#ff9a1f'},pulse:{name:'PULSE',dot:'#c6ff00'}};
@@ -16,9 +16,25 @@ const SANS='"Avenir Next","Segoe UI",system-ui,-apple-system,Roboto,sans-serif',
 
 // ---------------- vehicle ----------------
 const vehicle=new Vehicle();
-let status='idle';
+let status='idle',profileSwitch=false;
 const keys={};
 let limiterHold=0,lastT=performance.now(),dispRpm=0,lastBikeGear=-1;
+// ignition: off → dash dimmed + silent. On → needle sweep, then the engine fires with a small blip.
+const SWEEP=1100,BLIP=320;
+let ign=false,ignAt=-1e9;
+function startEngine(sweep){
+  const v=vehicle;if(status!=='ready')return;
+  v.engine.init(PROFILES[S.profile].engine);v.drivetrain.gear=0;v.drivetrain.omega=0;v.engine.throttle=0;
+  ignAt=performance.now()-(sweep?0:SWEEP);
+  const c=v.audio&&v.audio.ctx;if(c&&c.state!=='running')c.resume().catch(()=>{});
+}
+function setIgn(on){
+  ign=on;$('app').classList.toggle('off',!on);
+  $('ignBtn').classList.toggle('on',on);$('ignBtn').setAttribute('aria-pressed',on?'true':'false');
+  if(on){if(status==='ready')startEngine(true);else if(status==='idle')loadProfile(S.profile);}
+  applyVolume(false);
+}
+const cranking=now=>now<ignAt+SWEEP;
 
 async function loadProfile(k){
   if(status==='loading')return;
@@ -26,15 +42,15 @@ async function loadProfile(k){
   status='loading';$('loading').hidden=false;$('loadBar').style.width='0%';$('loadTxt').textContent='Loading '+PROFILES[k].name+'…';
   try{
     await vehicle.init(PROFILES[k],(d,t)=>{$('loadBar').style.width=(100*d/t)+'%';});
-    applyVolume(true);status='ready';
+    status='ready';if(ign)startEngine(!profileSwitch);profileSwitch=true;applyVolume(true);
   }catch(e){status='idle';$('loadTxt').textContent='Could not load this sound. Check the connection and tap the profile again.';return;}
   $('loading').hidden=true;
 }
 function applyVolume(now){
   const a=vehicle.audio;if(!a||!a.ctx||!a.out)return;
-  const engineOff=bikeDriving()&&B.bike.rpm<300;
-  const g=engineOff?0:Math.pow(10,S.vol/20);
-  if(now)a.out.gain.value=g;else a.out.gain.setTargetAtTime(g,a.ctx.currentTime,.06);
+  const t=performance.now(),engineOff=bikeDriving()&&B.bike.rpm<300,silent=!ign||cranking(t)||engineOff;
+  const g=silent?0:Math.pow(10,S.vol/20);
+  if(now)a.out.gain.value=g;else a.out.gain.setTargetAtTime(g,a.ctx.currentTime,ign?.06:.25);
 }
 document.addEventListener('visibilitychange',()=>{const c=vehicle.audio&&vehicle.audio.ctx;if(!c)return;if(document.hidden){c.state==='running'&&c.suspend().catch(()=>{});}else{c.state==='suspended'&&c.resume().catch(()=>{});}});
 
@@ -46,7 +62,12 @@ function tick(now){
   const dt=Math.min((now-lastT)/1000,.05);lastT=now;
   if(dt>0&&status==='ready'){
     const n=vehicle.engine,d=vehicle.drivetrain;
-    if(bikeDriving()){
+    if(!ign||cranking(now)){
+      // engine stopped (or key just turned): spin down, no throttle
+      n.throttle=0;if(!bikeDriving())d.gear=0;
+      n.rpm*=Math.exp(-dt*(ign?12:3));if(n.rpm<5)n.rpm=0;n.omega=n.rpm*2*Math.PI/60;n.theta=0;n.prevTheta=0;d.theta=0;d.prevTheta=0;d.omega=0;
+      if(vehicle.audio.ctx)n.applySounds(vehicle.audio.samples,0);
+    }else if(bikeDriving()){
       const bk=B.bike,thrT=clamp(bk.thrRaw/Math.max(1,S.thrFull),0,1);
       n.throttle=n.throttle<thrT?Math.min(thrT,n.throttle+.2):Math.max(thrT,n.throttle-.2);   // the app's own 0.2/frame ramp
       if(S.mode==='exact'){
@@ -64,6 +85,7 @@ function tick(now){
     }else{
       lastBikeGear=-1;
       if(d.downShift)n.throttle=.8;
+      else if(now<ignAt+SWEEP+BLIP)n.throttle=clamp(n.throttle+.2,0,.6);   // start-up blip
       else if(keys.thr)n.throttle=clamp(n.throttle+.2,0,1);
       else n.throttle=clamp(n.throttle-.2,0,1);
       if(keys.brk)d.omega-=.3;
@@ -86,6 +108,8 @@ function telemetry(now,dt){
   if(live){gearTxt=bk.gearCode===0x80?'N':(B.decodeGear(bk.gearCode)!==null?String(B.decodeGear(bk.gearCode)):'?');speed=bk.speed;}
   else{gearTxt=d.gear===0?'N':String(d.gear);speed=vehicle.getVelocityKmh();}
   const max=Math.ceil(lim/1000)*1000+1000;
+  if(ign&&cranking(now)){const p=(now-ignAt)/SWEEP,e=p<.5?Math.sin(p*Math.PI):Math.sin(p*Math.PI)**1.6;rpm=max*.97*e;dispRpm=0;gearTxt=live?gearTxt:'N';speed=0;}
+  else if(!ign&&!live){gearTxt='–';}
   const atLim=live&&S.mode==='exact'?rpm>=lim*.985:now<limiterHold;
   return{rpm,max,red,lim,shiftLo:lim*.72,shiftHi:red,frac:clamp(rpm/max,0,1),gearTxt,speed,thr:clamp(n.throttle,0,1),flash:atLim,now,live};
 }
@@ -251,7 +275,9 @@ $('profileSeg').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.k
 $('themeSeg').onclick=e=>{const b=e.target.closest('button');if(b)setTheme(b.dataset.k);};
 $('startCards').onclick=e=>{const b=e.target.closest('button');if(b){S.profile=b.dataset.k;save();renderSeg();}};
 $('startThemes').onclick=e=>{const b=e.target.closest('button');if(b)setTheme(b.dataset.k);};
-$('startBtn').onclick=()=>{$('start').hidden=true;loadProfile(S.profile);};
+$('startBtn').onclick=()=>{$('start').hidden=true;setIgn(true);loadProfile(S.profile);};
+$('ignBtn').onclick=()=>setIgn(!ign);$('ignOff').onclick=()=>setIgn(true);
+$('app').classList.add('off');
 document.body.dataset.theme=S.theme;renderSeg();window.addEventListener('resize',()=>{if(!$('start').hidden)drawPreviews();});
 
 // ---------------- touch + keyboard controls ----------------
@@ -261,7 +287,7 @@ function hold(id,key){const el=$(id);
   el.addEventListener('pointerdown',on);['pointerup','pointercancel','lostpointercapture'].forEach(t=>el.addEventListener(t,off));
   el.addEventListener('contextmenu',e=>e.preventDefault());}
 hold('thrBtn','thr');hold('brkBtn','brk');
-const shift=dir=>{if(status!=='ready'||bikeDriving())return;dir>0?vehicle.drivetrain.nextGear():vehicle.drivetrain.prevGear();};
+const shift=dir=>{if(status!=='ready'||bikeDriving()||!ign||cranking(performance.now()))return;dir>0?vehicle.drivetrain.nextGear():vehicle.drivetrain.prevGear();};
 $('upBtn').addEventListener('pointerdown',e=>{e.preventDefault();shift(1);});
 $('dnBtn').addEventListener('pointerdown',e=>{e.preventDefault();shift(-1);});
 window.addEventListener('keydown',e=>{if(['Space','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();if(e.code==='KeyW')keys.thr=true;if(e.code==='KeyS')keys.brk=true;});

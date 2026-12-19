@@ -1,0 +1,26 @@
+e-Rev bike sounds: sources (personal, non-commercial use)
+
+audio/gp/  (GP Bikes sound mods, played by LayerAudio in banks.js)
+  gp_r1m, gp_panigale_v4r, gp_cbr1000rrr, gp_zx10rr, gp_m1000rr, gp_rsv4
+      BSB/SBK Sound Mod Pack V4 by Fisherman (gpb-mods.com); samples from RIDE 4 and real bikes.
+      gp_cbr1000rrr has no idle in the pack: its off_low loop stands in.
+  gp_r1_sbk22
+      R1 sound mod for SBK22 pack by VSMaster (gpb-mods.com). Ships without a limiter
+      sound, so it uses the Yamaha limiter from the BSB/SBK pack.
+
+audio/gta/  (GTA V / FiveM sound mods, gta5-mods.com, played by SweepAudio + sweep-worklet.js)
+  gta_r1, gta_gsxr1000, gta_h2r, gta_superduke   TheAdmiester (sources credited in the mods:
+                                                  Jammerbam, Project Gotham Racing 4, RIDE 4)
+  gta_panigale_v4r, gta_zx10r_sc, gta_s1000rr_akra   KCMIR0
+  gta_s1000rr, gta_gsxr_yosh, gta_raptor         Legacy_DMC
+  gta_mt09, gta_dirt2t                           (Yamaha MT-09 / 2-stroke dirt bike sound mods)
+  gta_balius                                     Streiter_V12
+  gta_harley                                     fran1238
+  gta_r1m_akra, gta_cbr_akra, gta_r7             rifki ardi
+  gta_dragbike                                   Drag Bike Sound (replace) 1.2
+  gta_2t_pack, gta_4t_pack                       2 Strokes & 4 Strokes Sounds Mod by kam46
+  gta_2t_best                                    Best Two Stroke Engine Sound for Motorcycle
+  Each folder: accel/decel/idle.wav (engine + exhaust summed) and bank.json (GTA grain table:
+  [start sample, engine cycles per second]).
+
+Sounds 1-3 (audio/s1_*, s2_*, s3_*, limiter, trany_*) are from markeasting/engine-audio (MIT).

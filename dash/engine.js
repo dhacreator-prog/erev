@@ -68,6 +68,7 @@ class Engine{
   solveVel(dt_,h){let damping=12;if(dt_.gear>3)damping=9;this.omega+=(dt_.omega-this.omega)*damping*h;}
   getCorrection(corr,h,compliance=0){const w=corr*corr*1/this.inertia;const dl=-corr/(w+compliance/h/h);return corr*-dl;}
   applySounds(samples,gearRatio=0,rpmPitchFactor=.2){
+    if(samples&&samples.__bank)return samples.__bank.apply(this,gearRatio);   // e-Rev bike banks (banks.js)
     const{gain1:high,gain2:low}=AudioManager.crossFade(this.rpm,3000,6500);
     const{gain1:on,gain2:off}=AudioManager.crossFade(this.throttle,0,1);
     const limiterGain=ratio(this.rpm,this.soft_limiter*.93,this.limiter);
@@ -117,7 +118,7 @@ class Vehicle{
     if(this.audio)this.audio.dispose();
     this.engine=new Engine();this.drivetrain=new Drivetrain();     // fresh state per profile (no leaking settings)
     this.engine.init(cfg.engine);this.drivetrain.init(cfg.drivetrain);
-    this.audio=new AudioManager();
+    this.audio=new(cfg.Audio||AudioManager)();                  // e-Rev: bike banks bring their own player
     await this.audio.init(cfg.sounds,onProgress);
   }
   getVelocityKmh(){const tr=this.drivetrain.getTotalGearRatio();if(this.drivetrain.gear===0||tr===0)return 0;return this.engine.rpm/tr*(2*Math.PI*this.wheel_radius)/60*3.6;}

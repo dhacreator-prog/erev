@@ -268,7 +268,8 @@ function draw(now,dt){
 function renderSeg(){
   $('profileSeg').innerHTML=Object.entries(PROFILES).map(([k,p])=>'<button data-k="'+k+'" class="'+(k===S.profile?'on':'')+'">'+p.name.toUpperCase()+'</button>').join('');
   $('themeSeg').innerHTML=Object.entries(THEMES).map(([k,t])=>'<button data-k="'+k+'" class="'+(k===S.theme?'on':'')+'"><i style="background:'+t.dot+'"></i>'+t.name+'</button>').join('');
-  $('startCards').innerHTML=Object.entries(PROFILES).map(([k,p])=>'<button class="card'+(k===S.profile?' on':'')+'" data-k="'+k+'"><span><b>'+p.name+'</b><small>'+p.sub+'</small></span><i></i></button>').join('');
+  let grp='';$('startCards').innerHTML=Object.entries(PROFILES).map(([k,p])=>{const g=p.group||'Original sounds',h=g!==grp?'<h4>'+g+'</h4>':'';grp=g;return h+'<button class="card'+(k===S.profile?' on':'')+'" data-k="'+k+'"><span><b>'+p.name+'</b><small>'+p.sub+'</small></span><i></i></button>';}).join('');
+  const on=$('profileSeg').querySelector('.on');if(on)on.scrollIntoView({block:'nearest',inline:'center'});
   $('startThemes').innerHTML=Object.entries(THEMES).map(([k,t])=>'<button data-k="'+k+'" class="'+(k===S.theme?'on':'')+'"><canvas data-k="'+k+'"></canvas>'+t.name+'</button>').join('');
   drawPreviews();
 }

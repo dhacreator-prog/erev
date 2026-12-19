@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>e-Rev Bike Probe v6</title>
+<title>e-Rev Bike Probe v7</title>
 <style>
 :root{color-scheme:dark;--bg:#070b14;--panel:#0d1424;--line:#1c2742;--ink:#e8eefc;--mute:#8d99b6;--cyan:#4fe3ff;--grn:#2eff5e;--red:#ff4d4d;--amb:#ffb020}
 *{box-sizing:border-box;min-width:0}
@@ -43,7 +43,7 @@ details{margin-top:6px}summary{cursor:pointer;color:var(--cyan);font-size:13px;p
 </style>
 </head>
 <body>
-<h1>e-Rev bike probe <span style="color:var(--mute);font-size:14px">v6</span></h1>
+<h1>e-Rev bike probe <span style="color:var(--mute);font-size:14px">v7</span></h1>
 <p class="sub">Reads your bike's real SCCU telemetry (Nordic UART + 0xAA login). v4 fixes the rev-time crash and adds a byte scanner to find RPM. Open in <b>Chrome (Android)</b> or <b>Bluefy (iPhone)</b>. Everything stays on your phone.</p>
 
 <div class="warnbox">Heads up: logging in registers <b>this</b> phone with the bike. Your official Yamaha app may need its QR re-scanned afterwards to reconnect — that's quick and harmless.</div>
@@ -72,9 +72,8 @@ details{margin-top:6px}summary{cursor:pointer;color:var(--cyan);font-size:13px;p
   <div class="row" style="margin-top:2px"><button id="connectAll" disabled style="font-size:13px;min-height:40px">Show all devices (if bike not listed)</button></div>
   <div class="row" style="margin-top:4px;gap:14px">
     <label style="display:flex;align-items:center;gap:6px;color:var(--mute);margin:0"><input type="checkbox" id="autoRc" checked style="width:auto;min-width:0"> auto-reconnect</label>
-    <label style="display:flex;align-items:center;gap:6px;color:var(--mute);margin:0"><input type="checkbox" id="keepAlive" checked style="width:auto;min-width:0"> keep-alive</label>
   </div>
-  <p class="hint"><b>Connect to bike</b> shows only your <code>YSCCU…</code> bike. If the bike drops, it auto-reconnects and re-logs in (no picker). Keep-alive resends the login every 2s so the CCU doesn't time out. If it can't find the bike, toggle the ignition OFF→ON.</p>
+  <p class="hint"><b>Connect to bike</b> shows only your <code>YSCCU…</code> bike. The bike streams on its own once logged in — the app just listens, no keep-alive needed. If it drops, auto-reconnect grabs it again (no picker). If it can't find the bike, toggle ignition OFF→ON.</p>
   <div id="connMsg" class="hint"></div>
 </div>
 
@@ -206,15 +205,14 @@ async function reconnectLoop(){
     try{
       await setupLink();
       log('Reconnected ✓','ok');reconnecting=false;
-      if(autoLogin&&creds){await new Promise(r=>setTimeout(r,300));doLogin(true);}
+      if(autoLogin&&creds){await new Promise(r=>setTimeout(r,250));doLogin(true);}
       return;
-    }catch(e){await new Promise(r=>setTimeout(r,1500));}
+    }catch(e){await new Promise(r=>setTimeout(r,600));}
   }
   reconnecting=false;log('Gave up reconnecting. Toggle ignition OFF→ON so the bike re-advertises, then Connect.','er');
 }
 
-// ---- keep-alive: resend the (known-good) login frame every 2s to keep the CCU from timing out ----
-function startKA(){stopKA();if(!$('keepAlive').checked)return;kaTimer=setInterval(()=>{if(device&&device.gatt.connected&&creds){send(authFrame(),'keepalive');}},2000);}
+// no keep-alive: the bike streams on its own after login; the app only listens (survivalMonitoring = 4s RX-silence watchdog). Sending anything (esp. re-login) just tears the session down.
 function stopKA(){if(kaTimer){clearInterval(kaTimer);kaTimer=null;}}
 
 async function doLogin(isAuto){
@@ -222,7 +220,6 @@ async function doLogin(isAuto){
   counter=0;autoLogin=true;
   await send(authFrame(),isAuto?'RE-LOGIN 0xAA':'LOGIN 0xAA');
   log('login sent — waiting for authorize flag (0x5A/0x7F01) then data…','dim');
-  startKA();
 }
 $('login').onclick=()=>doLogin(false);
 
@@ -327,7 +324,7 @@ $('clrStats').onclick=()=>{for(const k in stats)delete stats[k];pinnedSig=pinned
 async function keepAwake(){try{wakeLock=await navigator.wakeLock.request('screen');}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')keepAwake();});
 if(!navigator.bluetooth){$('nobt').style.display='block';setDot('dBt','err');}else setDot('dBt','on');
-log('v6 ready — RPM=signal 0x1 bytes 0-1. decode QR → Connect → Log in → START ENGINE → rev → byte scanner.','dim');
+log('v7 ready — no keep-alive (bike streams on its own). RPM=0x1 bytes0-1. decode→Connect→Log in→ride/rev.','dim');
 }
 </script>
 </body>

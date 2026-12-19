@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>e-Rev Bike Probe v3</title>
+<title>e-Rev Bike Probe v4</title>
 <style>
 :root{color-scheme:dark;--bg:#070b14;--panel:#0d1424;--line:#1c2742;--ink:#e8eefc;--mute:#8d99b6;--cyan:#4fe3ff;--grn:#2eff5e;--red:#ff4d4d;--amb:#ffb020}
 *{box-sizing:border-box;min-width:0}
@@ -24,26 +24,29 @@ button:disabled{opacity:.4}
 .dot{width:8px;height:8px;border-radius:50%;background:#555}
 .dot.on{background:var(--grn)}.dot.err{background:var(--red)}.dot.warn{background:var(--amb)}
 .big{font:800 clamp(40px,14vw,72px)/1 ui-monospace,monospace;text-align:center}
-.biglbl{text-align:center;color:var(--mute);font-size:12px;letter-spacing:.2em;text-transform:uppercase;margin-top:2px}
+.biglbl{text-align:center;color:var(--mute);font-size:12px;letter-spacing:.14em;text-transform:uppercase;margin-top:2px}
 table{width:100%;border-collapse:collapse;font:13px ui-monospace,monospace}
 th,td{text-align:left;padding:6px;border-bottom:1px solid var(--line);white-space:nowrap}
 th{color:var(--mute);font-weight:600;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
 td.val{text-align:right;font-variant-numeric:tabular-nums}
 tr.moved td{color:var(--cyan)}tr.moved{background:rgba(79,227,255,.07)}
-tr.rpm td{color:var(--grn);font-weight:700}
-#log{font:12px/1.45 ui-monospace,monospace;background:#05080f;border:1px solid var(--line);border-radius:10px;padding:10px;height:300px;overflow:auto;white-space:pre-wrap;word-break:break-all}
+tr.sel td{color:var(--grn);font-weight:700}tr.sel{background:rgba(46,255,94,.08)}
+tr[data-id]{cursor:pointer}
+.bar{display:inline-block;height:8px;border-radius:4px;background:var(--cyan);vertical-align:middle}
+#log{font:12px/1.45 ui-monospace,monospace;background:#05080f;border:1px solid var(--line);border-radius:10px;padding:10px;height:260px;overflow:auto;white-space:pre-wrap;word-break:break-all}
 .tx{color:var(--amb)}.rx{color:var(--cyan)}.ok{color:var(--grn)}.er{color:var(--red)}.dim{color:var(--mute)}.hl{color:#fff;font-weight:700}
 .hint{color:var(--mute);font-size:12px;margin:6px 0 0}
 .warnbox{background:rgba(255,176,32,.1);border:1px solid var(--amb);border-radius:10px;padding:10px;font-size:13px;color:#ffd890;margin:10px 0}
 code{background:#0a1020;padding:1px 5px;border-radius:5px;font-size:12px}
 details{margin-top:6px}summary{cursor:pointer;color:var(--cyan);font-size:13px;padding:6px 0}
+.statline{color:var(--mute);font-size:12px;margin:4px 0 8px}
 </style>
 </head>
 <body>
-<h1>e-Rev bike probe <span style="color:var(--mute);font-size:14px">v3.1</span></h1>
-<p class="sub">v3 uses your bike's real SCCU protocol (Nordic UART + 0xAA login + checksummed frames). Open in <b>Chrome (Android)</b> or <b>Bluefy (iPhone)</b>. Everything stays on your phone.</p>
+<h1>e-Rev bike probe <span style="color:var(--mute);font-size:14px">v4</span></h1>
+<p class="sub">Reads your bike's real SCCU telemetry (Nordic UART + 0xAA login). v4 fixes the rev-time crash and adds a byte scanner to find RPM. Open in <b>Chrome (Android)</b> or <b>Bluefy (iPhone)</b>. Everything stays on your phone.</p>
 
-<div class="warnbox">Heads up: logging in registers <b>this</b> phone with the bike. Your official Yamaha app may need its QR re-scanned afterwards to reconnect — that's quick and harmless. Only run this when you're OK with that.</div>
+<div class="warnbox">Heads up: logging in registers <b>this</b> phone with the bike. Your official Yamaha app may need its QR re-scanned afterwards to reconnect — that's quick and harmless.</div>
 
 <div class="card">
   <h2>1 · Your bike's QR</h2>
@@ -71,20 +74,27 @@ details{margin-top:6px}summary{cursor:pointer;color:var(--cyan);font-size:13px;p
 
 <div class="card">
   <div class="big" id="rpmBig">—</div>
-  <div class="biglbl">likely RPM (signal 0x020A)</div>
+  <div class="biglbl" id="rpmLbl">tap a signal or byte to pin it here</div>
 </div>
 
 <div class="card">
   <h2>3 · Live signals</h2>
-  <p class="hint">After login, blip the throttle. Signal <code>0x20a</code> is engine RPM (auto-highlighted green). Tap any row to pin it to the big number.</p>
-  <table><thead><tr><th>signal</th><th>raw</th><th class="val">BE</th><th class="val">LE</th><th class="val">min</th><th class="val">max</th><th class="val">n</th></tr></thead><tbody id="rows"></tbody></table>
+  <p class="hint">After login, rev the engine. Signals whose value <b>moves</b> are highlighted. Tap a signal to open its byte scanner below — the byte that climbs with revs is your RPM.</p>
+  <div id="rate" class="statline"></div>
+  <table><thead><tr><th>signal</th><th>bytes</th><th>last (hex)</th><th class="val">move</th><th class="val">n</th></tr></thead><tbody id="rows"></tbody></table>
+</div>
+
+<div class="card" id="byteCard" style="display:none">
+  <h2>Byte scanner — <span id="byteSig" style="color:var(--cyan)"></span></h2>
+  <p class="hint">Each byte of this signal. <b>range</b> = max − min seen. After a rev, the byte(s) with the biggest range (and a bar that fills) are the live ones. Tap a byte to pin its 16-bit value (that byte + the next) to the big number.</p>
+  <table><thead><tr><th>#</th><th class="val">last</th><th class="val">min</th><th class="val">max</th><th class="val">range</th><th>activity</th></tr></thead><tbody id="byteRows"></tbody></table>
 </div>
 
 <div class="card">
   <h2>4 · Log</h2>
-  <div class="row"><button id="copyLog">Copy log</button><button id="clrLog">Clear</button><button id="clrStats">Reset</button>
-    <label style="display:flex;align-items:center;gap:6px;margin-left:8px;color:var(--mute)"><input type="checkbox" id="rawLog" style="width:auto;min-width:0"> log raw frames</label></div>
-  <p class="hint">After login + a few blips, tap <b>Copy log</b> and paste it to me.</p>
+  <div class="row"><button id="copyLog">Copy log</button><button id="dlLog">Download</button><button id="clrLog">Clear</button><button id="clrStats">Reset stats</button>
+    <label style="display:flex;align-items:center;gap:6px;margin-left:8px;color:var(--mute)"><input type="checkbox" id="rawLog" style="width:auto;min-width:0"> show raw frames</label></div>
+  <p class="hint">Raw frames are always captured (up to the last few thousand) for Copy/Download even when not shown. After a rev session, tap <b>Copy log</b> and paste it to me — or <b>Download</b> for a long capture.</p>
   <div id="log"></div>
 </div>
 
@@ -103,14 +113,18 @@ const $=id=>document.getElementById(id);
 const SVC='6e400001-b5a3-f393-e0a9-e50e24dcca9e', TX='6e400002-b5a3-f393-e0a9-e50e24dcca9e', RX='6e400003-b5a3-f393-e0a9-e50e24dcca9e';
 const QRP=[7,14,20,0,12,17,6,22,2,13,10,1,16,19,8,21,23,5,15,3,9,18,4,11];
 const START_BYTES=new Set([0x55,0x56,0x59,0x5a,0x5b,0x60,0x61,0x62,0x6a,0x6b,0x6c,0x6e,0xa6,0xa9,0xaa]);
-const RPM_ID=0x020A;
+const LOGMAX=300, RAWMAX=8000;
 let device,server,txc,rxc,creds=null,counter=0,wakeLock=null;
 let rxbuf=new Uint8Array(0);
-const stats={};let pinned=null;
+const stats={};               // id -> {id,len,last:Uint8Array,n,bytes:[{min,max,last}]}
+let pinnedSig=null, pinnedByte=null;
 const enc=new TextEncoder();
-const log=(m,c)=>{const d=$('log');d.innerHTML+=`<span class="dim">${new Date().toISOString().substr(11,12)}</span> <span class="${c||''}">${m}</span>\n`;d.scrollTop=d.scrollHeight;};
 const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
 const setDot=(id,s)=>{$(id).className='dot'+(s?' '+s:'');};
+
+// ---- logging (memory-capped, drawn on a timer only) ----
+const logLines=[]; const rawFrames=[]; let dirty=true, logDirty=true;
+function log(m,c){const t=new Date().toISOString().substr(11,12);logLines.push('<span class="dim">'+t+'</span> <span class="'+(c||'')+'">'+m+'</span>');if(logLines.length>LOGMAX)logLines.splice(0,logLines.length-LOGMAX);logDirty=true;}
 
 // phone id (32 ascii chars) persisted
 let phoneId;try{phoneId=localStorage.getItem('erev-pid');}catch(e){}
@@ -122,18 +136,14 @@ $('decode').onclick=()=>{try{creds=descramble($('qr').value);$('qrOut').innerHTM
 
 // ---- frame build ----
 function checksum(bytes){let s=0;for(const b of bytes)s+=b&255;return (256-(s&255))&255;}
-function frame(startByte,count,localsBytes){
-  const body=[startByte,count,...localsBytes,(counter++)&255];
-  return new Uint8Array([...body,checksum(body)]);
-}
+function frame(startByte,count,localsBytes){const body=[startByte,count,...localsBytes,(counter++)&255];return new Uint8Array([...body,checksum(body)]);}
 function buildLocal(idHi,idLo,dataLen,fill){const b=new Uint8Array(3+dataLen);b[0]=idHi;b[1]=idLo;b[2]=dataLen;if(fill)fill(b);return b;}
 function authFrame(){
-  // local 0x7F00: [7F 00 35] + ccuId(14) + passkey(6) + phoneUuid(32) + bond(1)
   const loc=buildLocal(0x7F,0x00,53,b=>{
-    b.set(enc.encode(creds.ccuId),3);          // offset 3 (after id+len), 14
-    b.set(enc.encode(creds.passkey),3+14);     // 6
-    b.set(enc.encode(phoneId),3+20);           // 32
-    b[3+52]=1;                                  // bonding flag = 1 (register this phone)
+    b.set(enc.encode(creds.ccuId),3);
+    b.set(enc.encode(creds.passkey),3+14);
+    b.set(enc.encode(phoneId),3+20);
+    b[3+52]=1;
   });
   return frame(0xAA,1,[...loc]);
 }
@@ -167,14 +177,20 @@ $('disc').onclick=()=>{if(device&&device.gatt.connected)device.gatt.disconnect()
 function onDisc(){setDot('dConn','err');setDot('dAuth');setDot('dData');log('Disconnected','er');$('login').disabled=$('disc').disabled=$('rawSend').disabled=$('rawSendAs').disabled=true;}
 $('login').onclick=async()=>{if(!creds){log('decode QR first','er');return;}counter=0;await send(authFrame(),'LOGIN 0xAA');log('login sent — waiting for authorize flag (0x5A/0x7F01) then data…','dim');};
 
-// ---- receive + parse ----
-function onNotify(e){const v=new Uint8Array(e.target.value.buffer);if($('rawLog').checked)log('RX ['+v.length+'B] '+hex(v),'rx');
-  const m=new Uint8Array(rxbuf.length+v.length);m.set(rxbuf);m.set(v,rxbuf.length);rxbuf=m;parse();}
+// ---- receive + parse (NO rendering here — just capture) ----
+let rxCount=0;
+function onNotify(e){
+  const v=new Uint8Array(e.target.value.buffer);
+  rawFrames.push(hex(v));if(rawFrames.length>RAWMAX)rawFrames.splice(0,rawFrames.length-RAWMAX);
+  if($('rawLog').checked)log('RX ['+v.length+'B] '+hex(v),'rx');
+  const m=new Uint8Array(rxbuf.length+v.length);m.set(rxbuf);m.set(v,rxbuf.length);rxbuf=m;
+  parse();
+}
 function parse(){
   let guard=0;
-  while(rxbuf.length>=5&&guard++<50){
+  while(rxbuf.length>=5&&guard++<80){
     const start=rxbuf[0];
-    if(!START_BYTES.has(start)){rxbuf=rxbuf.slice(1);continue;} // resync
+    if(!START_BYTES.has(start)){rxbuf=rxbuf.slice(1);continue;}
     const count=rxbuf[1];let p=2,ok=true;const locals=[];
     for(let i=0;i<count;i++){
       if(p+3>rxbuf.length){ok=false;break;}
@@ -182,43 +198,87 @@ function parse(){
       if(p+3+len>rxbuf.length){ok=false;break;}
       locals.push({id,data:rxbuf.slice(p+3,p+3+len)});p+=3+len;
     }
-    if(!ok)break; // wait for more bytes
+    if(!ok)break;
     if(p+2>rxbuf.length)break;
-    const counterB=rxbuf[p],chk=rxbuf[p+1],end=p+2;
+    const end=p+2;
     let s=0;for(let i=0;i<end;i++)s+=rxbuf[i]&255;
-    if((s&255)!==0){rxbuf=rxbuf.slice(1);continue;} // bad checksum, resync
-    handleFrame(start,locals,rxbuf.slice(0,end));
+    if((s&255)!==0){rxbuf=rxbuf.slice(1);continue;}
+    handleFrame(start,locals);
     rxbuf=rxbuf.slice(end);
   }
-  if(rxbuf.length>400)rxbuf=new Uint8Array(0);
+  if(rxbuf.length>600)rxbuf=new Uint8Array(0);
 }
-function handleFrame(start,locals,raw){
-  if(!$('rawLog').checked)log('RX 0x'+start.toString(16)+' ['+locals.length+' sig] '+hex(raw),'rx');
+function handleFrame(start,locals){
   if(start===0x5A||start===0xAA){const f=locals.find(l=>l.id===0x7F01);if(f){const ok=f.data[0]!==0&&f.data[0]!==0xff;setDot('dAuth',ok?'on':'err');log('authorize flag 0x7F01 = '+f.data[0]+(ok?' → AUTHORIZED ✓':' → not authorized'),ok?'ok':'er');}}
-  if(locals.length)setDot('dData','on');
+  if(locals.length){setDot('dData','on');rxCount++;}
   for(const l of locals){if(l.id===0x7F00||l.id===0x7F01)continue;upd(l.id,l.data);}
+  dirty=true;
 }
+function upd(id,data){
+  let s=stats[id];
+  if(!s||s.len!==data.length){s={id,len:data.length,n:0,bytes:Array.from({length:data.length},()=>({min:255,max:0,last:0}))};stats[id]=s;}
+  s.last=data;s.n++;
+  for(let i=0;i<data.length;i++){const b=s.bytes[i],x=data[i];b.last=x;if(x<b.min)b.min=x;if(x>b.max)b.max=x;}
+}
+const activity=s=>{let a=0;for(const b of s.bytes){const r=b.max-b.min;if(r>a)a=r;}return a;};
 const be=d=>{let n=0;for(const x of d)n=n*256+x;return n;};
-const le=d=>{let n=0;for(let i=d.length-1;i>=0;i--)n=n*256+d[i];return n;};
-function upd(id,data){let s=stats[id];const b=be(data);if(!s){s={id,min:b,max:b,n:0};stats[id]=s;}s.last=data;s.be=b;s.le=le(data);s.min=Math.min(s.min,b);s.max=Math.max(s.max,b);s.n++;render();}
-function render(){const ids=Object.keys(stats).map(Number).sort((a,b)=>a-b);
-  $('rows').innerHTML=ids.map(id=>{const s=stats[id],moved=(s.max-s.min)>8,cls=id===RPM_ID?'rpm':(id===pinned||moved?'moved':'');
-    return `<tr data-id="${id}" class="${cls}"><td>0x${id.toString(16)}</td><td>${hex(s.last)}</td><td class="val">${s.be}</td><td class="val">${s.le}</td><td class="val">${s.min}</td><td class="val">${s.max}</td><td class="val">${s.n}</td></tr>`;}).join('');
-  const key=pinned!=null?pinned:(stats[RPM_ID]?RPM_ID:null);
-  if(key!=null&&stats[key])$('rpmBig').textContent=stats[key].be.toLocaleString();
-  $('rows').querySelectorAll('tr').forEach(tr=>tr.onclick=()=>{pinned=+tr.dataset.id;render();});}
+
+// ---- render on a timer (decoupled from BLE rate) ----
+function renderTable(){
+  const ids=Object.keys(stats).map(Number).sort((a,b)=>a-b);
+  let html='';
+  for(const id of ids){const s=stats[id],act=activity(s),moved=act>4,cls=id===pinnedSig?'sel':(moved?'moved':'');
+    html+='<tr data-id="'+id+'" class="'+cls+'"><td>0x'+id.toString(16)+'</td><td>'+s.len+'</td><td>'+hex(s.last)+'</td><td class="val">'+act+'</td><td class="val">'+s.n+'</td></tr>';}
+  $('rows').innerHTML=html;
+}
+function renderBytes(){
+  if(pinnedSig==null||!stats[pinnedSig]){$('byteCard').style.display='none';return;}
+  const s=stats[pinnedSig];$('byteCard').style.display='';$('byteSig').textContent='0x'+pinnedSig.toString(16)+' ('+s.len+' bytes)';
+  let maxr=1;for(const b of s.bytes)maxr=Math.max(maxr,b.max-b.min);
+  let html='';
+  for(let i=0;i<s.bytes.length;i++){const b=s.bytes[i],r=b.max-b.min,w=Math.round(r/maxr*80),cls=i===pinnedByte?'sel':(r>4?'moved':'');
+    html+='<tr data-byte="'+i+'" class="'+cls+'" style="cursor:pointer"><td>'+i+'</td><td class="val">'+b.last+'</td><td class="val">'+b.min+'</td><td class="val">'+b.max+'</td><td class="val">'+r+'</td><td><span class="bar" style="width:'+w+'px"></span></td></tr>';}
+  $('byteRows').innerHTML=html;
+}
+function renderBig(){
+  let val=null,lbl='tap a signal or byte to pin it here';
+  if(pinnedSig!=null&&stats[pinnedSig]){const s=stats[pinnedSig];
+    if(pinnedByte!=null&&pinnedByte<s.len){const hi=s.bytes[pinnedByte].last,lo=pinnedByte+1<s.len?s.bytes[pinnedByte+1].last:0;
+      val=hi*256+lo;lbl='0x'+pinnedSig.toString(16)+' byte '+pinnedByte+'+'+(pinnedByte+1)+' (16-bit)';}
+    else{val=be(s.last);lbl='0x'+pinnedSig.toString(16)+' full value';}
+  }
+  $('rpmBig').textContent=val==null?'—':val.toLocaleString();
+  $('rpmLbl').textContent=lbl;
+}
+setInterval(()=>{
+  if(logDirty){$('log').innerHTML=logLines.join('\n');$('log').scrollTop=$('log').scrollHeight;logDirty=false;}
+  if(dirty){renderTable();renderBytes();renderBig();$('rate').textContent='frames: '+rxCount+' · signals: '+Object.keys(stats).length;dirty=false;}
+},130);
+
+// delegated taps (survive re-render)
+$('rows').addEventListener('click',e=>{const tr=e.target.closest('tr[data-id]');if(!tr)return;pinnedSig=+tr.dataset.id;pinnedByte=null;dirty=true;});
+$('byteRows').addEventListener('click',e=>{const tr=e.target.closest('tr[data-byte]');if(!tr)return;pinnedByte=+tr.dataset.byte;dirty=true;});
 
 // ---- raw / utils ----
 const parseHex=h=>{h=h.replace(/[^0-9a-fA-F]/g,'');const a=new Uint8Array(h.length/2);for(let i=0;i<a.length;i++)a[i]=parseInt(h.substr(i*2,2),16);return a;};
 $('rawSend').onclick=()=>{const b=[...parseHex($('rawHex').value),(counter++)&255];send(new Uint8Array([...b,checksum(b)]),'raw+chk');};
 $('rawSendAs').onclick=()=>send(parseHex($('rawHex').value),'raw exact');
-$('copyLog').onclick=()=>navigator.clipboard.writeText($('log').innerText).then(()=>log('(copied)','ok')).catch(()=>{});
-$('clrLog').onclick=()=>$('log').innerHTML='';
-$('clrStats').onclick=()=>{for(const k in stats)delete stats[k];pinned=null;render();$('rpmBig').textContent='—';};
+function buildReport(){
+  let out='e-Rev probe v4 log — '+new Date().toISOString()+'\n';
+  out+='frames='+rxCount+'\n\n== SIGNAL SUMMARY (id : len : n : per-byte min-max) ==\n';
+  for(const id of Object.keys(stats).map(Number).sort((a,b)=>a-b)){const s=stats[id];
+    out+='0x'+id.toString(16)+' len='+s.len+' n='+s.n+' | '+s.bytes.map((b,i)=>i+':'+b.min+'-'+b.max).join(' ')+'\n';}
+  out+='\n== RAW FRAMES (last '+rawFrames.length+') ==\n'+rawFrames.join('\n')+'\n';
+  return out;
+}
+$('copyLog').onclick=()=>navigator.clipboard.writeText(buildReport()).then(()=>log('(copied report to clipboard)','ok')).catch(()=>log('copy failed — use Download','er'));
+$('dlLog').onclick=()=>{const blob=new Blob([buildReport()],{type:'text/plain'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='erev-log-'+Date.now()+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);};
+$('clrLog').onclick=()=>{logLines.length=0;rawFrames.length=0;logDirty=true;};
+$('clrStats').onclick=()=>{for(const k in stats)delete stats[k];pinnedSig=pinnedByte=null;rxCount=0;dirty=true;};
 async function keepAwake(){try{wakeLock=await navigator.wakeLock.request('screen');}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')keepAwake();});
 if(!navigator.bluetooth){$('nobt').style.display='block';setDot('dBt','err');}else setDot('dBt','on');
-log('v3 ready. decode QR → connect → log in → blip throttle → copy log.','dim');
+log('v4 ready. decode QR → connect → log in → rev → watch byte scanner → Copy/Download.','dim');
 }
 </script>
 </body>

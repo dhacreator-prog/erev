@@ -40,7 +40,7 @@ details{margin-top:6px}summary{cursor:pointer;color:var(--cyan);font-size:13px;p
 </style>
 </head>
 <body>
-<h1>e-Rev bike probe <span style="color:var(--mute);font-size:14px">v3</span></h1>
+<h1>e-Rev bike probe <span style="color:var(--mute);font-size:14px">v3.1</span></h1>
 <p class="sub">v3 uses your bike's real SCCU protocol (Nordic UART + 0xAA login + checksummed frames). Open in <b>Chrome (Android)</b> or <b>Bluefy (iPhone)</b>. Everything stays on your phone.</p>
 
 <div class="warnbox">Heads up: logging in registers <b>this</b> phone with the bike. Your official Yamaha app may need its QR re-scanned afterwards to reconnect — that's quick and harmless. Only run this when you're OK with that.</div>
@@ -151,7 +151,7 @@ async function send(bytes,label){
 $('connect').onclick=async()=>{
   if(!navigator.bluetooth){$('nobt').style.display='block';return;}
   try{
-    device=await navigator.bluetooth.requestDevice({filters:[{services:[SVC]}],optionalServices:[SVC]});
+    device=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[SVC]});
     log('Chosen: '+(device.name||'(no name)'),'dim');
     device.addEventListener('gattserverdisconnected',onDisc);
     server=await device.gatt.connect();setDot('dConn','on');log('GATT connected','ok');
@@ -161,7 +161,7 @@ $('connect').onclick=async()=>{
     log('Notifications on. Ready to log in.','ok');
     $('login').disabled=$('disc').disabled=$('rawSend').disabled=$('rawSendAs').disabled=false;
     keepAwake();
-  }catch(e){log('Connect failed: '+e.message,'er');setDot('dConn','err');}
+  }catch(e){log('Connect failed: '+(e&&e.message?e.message:'(cancelled or no device picked)'),'er');setDot('dConn','err');}
 };
 $('disc').onclick=()=>{if(device&&device.gatt.connected)device.gatt.disconnect();};
 function onDisc(){setDot('dConn','err');setDot('dAuth');setDot('dData');log('Disconnected','er');$('login').disabled=$('disc').disabled=$('rawSend').disabled=$('rawSendAs').disabled=true;}

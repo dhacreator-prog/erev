@@ -115,7 +115,7 @@ function telemetry(now,dt){
     const tau=Math.max(.04,S.smooth/1000);dispRpm+=(bk.rpm-dispRpm)*(1-Math.exp(-dt/tau));
     rpm=dispRpm;lim=S.bikeRed;red=S.bikeRed*.97;
   }else{rpm=Math.max(0,n.rpm);lim=n.limiter||9000;red=n.soft_limiter||lim;dispRpm=rpm;}
-  if(live){gearTxt=bk.gearCode===0x80?'N':(B.decodeGear(bk.gearCode)!==null?String(B.decodeGear(bk.gearCode)):'?');speed=bk.speed;}
+  if(live){gearTxt=bk.gear?String(bk.gear):'N';speed=bk.speed;}
   else{gearTxt=d.gear===0?'N':String(d.gear);speed=vehicle.getVelocityKmh();}
   const max=Math.ceil(lim/1000)*1000+1000;
   if(ign&&cranking(now)){const p=(now-ignAt)/SWEEP,e=p<.5?Math.sin(p*Math.PI):Math.sin(p*Math.PI)**1.6;rpm=max*.97*e;dispRpm=0;gearTxt=live?gearTxt:'N';speed=0;}
@@ -369,7 +369,7 @@ setInterval(()=>{
   led.className='led'+(a?' on':(st==='connecting'||st==='login'||st==='reconnecting')?' warn':'');
   $('bikeChipTxt').textContent=a?'BIKE LIVE':st==='connecting'?'CONNECTING':st==='login'?'LOGGING IN':st==='reconnecting'?'RECONNECTING':st==='live'?'WAITING':'BIKE';
   $('rRpm').textContent=a?fmt(bk.rpm):'–';$('rThr').textContent=a?Math.round(100*clamp(bk.thrRaw/S.thrFull,0,1))+'%':'–';
-  $('rGear').textContent=a?(bk.gearCode===0x80?'N':(B.decodeGear(bk.gearCode)??'?')+' ·'+bk.gearCode.toString(16)):'–';
+  $('rGear').textContent=a?(bk.gear?String(bk.gear):'N'):'–';
   $('rSpd').textContent=a?bk.speed:'–';$('rHz').textContent=a&&bk.hz?bk.hz.toFixed(1)+' readings per second from the bike':'';
 },200);
 

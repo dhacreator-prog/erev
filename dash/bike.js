@@ -63,12 +63,36 @@ function parse(){let g=0;
     if((s&255)!==0){buf=buf.slice(1);continue;}
     onFrame(L);buf=buf.slice(end);}
   if(buf.length>600)buf=new Uint8Array(0);}
-// gear byte: 0x80 = neutral (confirmed). Gears are a guess until a ride log confirms them.
-function decodeGear(c){if(c===0x80)return 0;if(c>=0x81&&c<=0x86)return c-0x80;if(c>=1&&c<=6)return c;return null;}
+// Gear from speed ÷ RPM (the R15 doesn't send its gear over Bluetooth).
+// Centres = km/h per 1,000 rpm in each gear, calibrated on a real ride (19 Dec 2026).
+function makeGearEstimator(){
+  const C=[3.82,5.86,8.11,9.63,11.39,13.04];
+  let gear=0,cand=0,candN=0,lowSince=null;const hist=[];
+  return function(rpm,speed,now){
+    if(rpm<300){gear=0;cand=0;candN=0;hist.length=0;return gear;}
+    if(speed<5){ if(lowSince===null)lowSince=now; if(now-lowSince>1500){gear=0;cand=0;candN=0;hist.length=0;} return gear; }
+    lowSince=null;
+    if(rpm<1300){hist.length=0;return gear;}           // clutch slipping / pulling away: hold
+    hist.push(1000*speed/rpm);if(hist.length>4)hist.shift();
+    if(hist.length<3)return gear;
+    const s=[...hist].sort((a,b)=>a-b),x=(s[(s.length-1)>>1]+s[s.length>>1])/2;   // median: ignores one-off spikes
+    const tol=.06+.5/speed;                              // speed is whole km/h → wider window when slow
+    let best=0,bd=1e9;for(let i=0;i<6;i++){const d=Math.abs(Math.log(x/C[i]));if(d<bd){bd=d;best=i+1;}}
+    if(bd>tol){candN=0;return gear;}                     // between gears: clutch in / coasting → hold
+    if(best===gear){candN=0;return gear;}
+    if(gear&&Math.abs(Math.log(x/C[gear-1]))<bd+.03){candN=0;return gear;}   // hysteresis near a boundary
+    if(best===cand)candN++;else{cand=best;candN=1;}
+    if(candN>=3){gear=best;candN=0;}                     // three readings in a row (~0.8 s) to change
+    return gear;
+  };
+}
+const gearEst=makeGearEstimator();
+// byte 19 reads 0x80 all the time (checked on a 2,560-reading ride), so it isn't the gear.
+function decodeGear(){return bike.gear;}
 function onFrame(L){for(const l of L){
   if(l.id===0x7F01){const ok=l.d[0]!==0&&l.d[0]!==0xff;log(ok?'logged in \u2713':'login refused \u2014 check the QR code',ok?'ok':'er');if(ok){authAt=Date.now();startHB();setState('live');}else setState('off');}
   else if(l.id===0x0001&&l.d.length>=20){const d=l.d;bike.rpm=(d[0]<<8)|d[1];bike.speed=d[2];bike.thrRaw=d[8];bike.gearCode=d[19];
-    const gg=decodeGear(d[19]);if(gg!==null)bike.gear=gg;bike.batt=d[6]*18.75/256;bike.cool=d[14]-30;bike.t=performance.now();bike.ok=true;hzT.push(bike.t);while(hzT.length&&bike.t-hzT[0]>3000)hzT.shift();bike.hz=hzT.length>2?(hzT.length-1)*1000/(hzT[hzT.length-1]-hzT[0]):0;}
+    bike.gear=gearEst(bike.rpm,bike.speed,performance.now());bike.batt=d[6]*18.75/256;bike.cool=d[14]-30;bike.t=performance.now();bike.ok=true;hzT.push(bike.t);while(hzT.length&&bike.t-hzT[0]>3000)hzT.shift();bike.hz=hzT.length>2?(hzT.length-1)*1000/(hzT[hzT.length-1]-hzT[0]):0;}
 }}
 let wl=null;async function awake(){try{wl=await navigator.wakeLock.request('screen');}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&device)awake();});

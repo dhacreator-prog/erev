@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#050507">
+<title>e-Rev Dash</title>
+<link rel="stylesheet" href="dash.css">
+</head>
+<body data-theme="apex">
+
+<div id="app">
+  <header class="top">
+    <div class="brand">e<span>-</span>REV <small>DASH</small></div>
+    <div class="topR">
+      <button id="bikeChip" class="chip" aria-label="Bike connection"><i class="led"></i><span id="bikeChipTxt">BIKE</span></button>
+      <button id="setBtn" class="icon" aria-label="Settings">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <nav class="seg" id="profileSeg" aria-label="Sound profile"></nav>
+
+  <main class="stage">
+    <canvas id="gauge" aria-label="Rev counter"></canvas>
+    <div class="loading" id="loading" hidden><div class="bar"><i id="loadBar"></i></div><span id="loadTxt">Loading sound profile…</span></div>
+  </main>
+
+  <section class="strip">
+    <div class="tps"><span>TPS</span><div class="meter"><i id="tpsBar"></i></div><b id="tpsTxt">0%</b></div>
+    <div class="src" id="srcTxt">TOUCH</div>
+  </section>
+
+  <nav class="themes" id="themeSeg" aria-label="Dashboard theme"></nav>
+
+  <section class="controls" id="controls">
+    <button class="ctl shift" id="dnBtn" aria-label="Shift down"><b>−</b><span>DOWN</span></button>
+    <button class="ctl brake" id="brkBtn"><span>BRAKE</span></button>
+    <button class="ctl thr" id="thrBtn"><span>THROTTLE</span></button>
+    <button class="ctl shift" id="upBtn" aria-label="Shift up"><b>+</b><span>UP</span></button>
+  </section>
+  <section class="bikeNote" id="bikeNote" hidden>Your R15 is driving the sound · touch controls are off</section>
+</div>
+
+<!-- start screen -->
+<div class="start" id="start">
+  <div class="startIn">
+    <div class="brand big">e<span>-</span>REV</div>
+    <p class="tag">Engine sound for your R15, driven by the bike.</p>
+    <h3>Engine</h3>
+    <div class="cards" id="startCards"></div>
+    <h3>Dashboard</h3>
+    <div class="themePick" id="startThemes"></div>
+    <button class="go" id="startBtn">START</button>
+    <p class="fine">Sound from <a href="https://github.com/markeasting/engine-audio" target="_blank" rel="noopener">markeasting/engine-audio</a> (MIT). On a bike: open in BEACIO (iPhone) or Chrome (Android), speaker on aux.</p>
+  </div>
+</div>
+
+<!-- settings sheet -->
+<div class="sheet" id="sheet" hidden>
+  <div class="sheetIn">
+    <div class="sheetHead"><h2>Settings</h2><button class="icon" id="closeSheet" aria-label="Close">✕</button></div>
+
+    <section class="grp">
+      <h3>Bike</h3>
+      <label for="qr">Bike QR code (24 characters on the CCU sticker)</label>
+      <input id="qr" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="24 characters">
+      <label class="chk"><input type="checkbox" id="remember"> Remember on this phone</label>
+      <p class="msg" id="qrMsg"></p>
+      <div class="row"><button class="btn red" id="connBtn">Connect bike</button><button class="btn" id="discBtn" disabled>Disconnect</button></div>
+      <div class="read">
+        <div><b id="rRpm">–</b><span>RPM</span></div><div><b id="rThr">–</b><span>THROTTLE</span></div>
+        <div><b id="rGear">–</b><span>GEAR</span></div><div><b id="rSpd">–</b><span>KM/H</span></div>
+      </div>
+      <label for="mode">How the bike drives the sound</label>
+      <select id="mode">
+        <option value="exact">Follow bike RPM (matches your engine)</option>
+        <option value="sim">Bike throttle + gear drive the car</option>
+      </select>
+      <p class="msg" id="modeMsg"></p>
+    </section>
+
+    <section class="grp">
+      <h3>Sound</h3>
+      <div class="sl"><label for="vol">Volume</label><output id="volO"></output><input id="vol" type="range" min="-24" max="6" step="0.5"></div>
+    </section>
+
+    <section class="grp">
+      <h3>Tuning</h3>
+      <label for="map">RPM mapping (follow mode)</label>
+      <select id="map"><option value="scale">Stretch bike idle–redline over the car's idle–limiter</option><option value="direct">1 : 1 — use bike RPM as is</option></select>
+      <div class="row2">
+        <div><label for="bIdle">Bike idle rpm</label><input id="bIdle" type="number" step="50"></div>
+        <div><label for="bRed">Bike redline rpm</label><input id="bRed" type="number" step="100"></div>
+      </div>
+      <div class="row2">
+        <div><label for="tFull">Full throttle at raw</label><input id="tFull" type="number" step="1"></div>
+        <div><label for="smooth">RPM smoothing ms</label><input id="smooth" type="number" step="10"></div>
+      </div>
+      <p class="msg">The bike sends readings a few times a second; smoothing glides between them. Full-throttle blips on the stand read about 44 raw.</p>
+    </section>
+
+    <section class="grp">
+      <details><summary>Bike log</summary><div id="log" class="log"></div></details>
+    </section>
+  </div>
+</div>
+
+<script src="engine.js"></script>
+<script src="bike.js"></script>
+<script src="dash.js"></script>
+</body>
+</html>

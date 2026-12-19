@@ -6,7 +6,7 @@ const B=window.BIKE;
 const $=id=>document.getElementById(id);
 
 // ---------------- settings ----------------
-const S={input:'manual',profile:'s1',theme:'apex',mode:'exact',map:'scale',bikeIdle:1800,bikeRed:11000,thrFull:40,smooth:120,vol:0};
+const S={profile:'s1',theme:'apex',mode:'exact',map:'scale',bikeIdle:1800,bikeRed:11000,thrFull:40,smooth:120,vol:0};
 try{Object.assign(S,JSON.parse(localStorage.getItem('erev-dash')||'{}'));}catch(e){}
 if(!PROFILES[S.profile])S.profile={bac_mono:'s1',ferr_458:'s2',procar:'s3'}[S.profile]||'s1';
 const save=()=>{try{localStorage.setItem('erev-dash',JSON.stringify(S));}catch(e){}};
@@ -28,11 +28,20 @@ function startEngine(sweep){
   ignAt=performance.now()-(sweep?0:SWEEP);
   const c=v.audio&&v.audio.ctx;if(c&&c.state!=='running')c.resume().catch(()=>{});
 }
+// ignition = the app/dash is on (key on, bike in neutral). The sound only plays once the
+// bike's engine is actually running — or while the DEMO drawer is open.
+let demo=false,demoAt=-1e9;
 function setIgn(on){
   ign=on;$('app').classList.toggle('off',!on);
-  $('ignBtn').classList.toggle('on',on);$('ignBtn').setAttribute('aria-pressed',on?'true':'false');
-  if(on){if(status==='ready')startEngine(true);else if(status==='idle')loadProfile(S.profile);}
+  if(on){if(status==='ready')startEngine(true);else if(status==='idle')loadProfile(S.profile);
+    if(!B.active()&&!demo)setTimeout(()=>{if(ign&&!B.active()&&!demo)toast('Ignition on','connect your bike · or open DEMO','warn');},SWEEP+100);}
+  else{if(demo)setDemo(false);}
   applyVolume(false);
+}
+function setDemo(on){
+  demo=on;$('demo').classList.toggle('open',on);$('demoFab').classList.toggle('on',on);keys.thr=keys.brk=false;
+  if(on){if(!ign)setIgn(true);if(status==='ready'){vehicle.engine.init(PROFILES[S.profile].engine);vehicle.drivetrain.gear=0;vehicle.drivetrain.omega=0;demoAt=performance.now()+(cranking(performance.now())?SWEEP:0);}toast('Demo','touch controls drive the sound','demo');}
+  else if(B.active())toast('Back to your R15','bike data drives the sound','ok');
 }
 const cranking=now=>now<ignAt+SWEEP;
 
@@ -48,14 +57,13 @@ async function loadProfile(k){
 }
 function applyVolume(now){
   const a=vehicle.audio;if(!a||!a.ctx||!a.out)return;
-  const t=performance.now(),engineOff=bikeMode()&&(!B.active()||B.bike.rpm<300),silent=!ign||cranking(t)||engineOff;
+  const t=performance.now(),engineOff=!demo&&(!B.active()||B.bike.rpm<300),silent=!ign||cranking(t)||engineOff;
   const g=silent?0:Math.pow(10,S.vol/20);
   if(now)a.out.gain.value=g;else a.out.gain.setTargetAtTime(g,a.ctx.currentTime,ign?.06:.25);
 }
 document.addEventListener('visibilitychange',()=>{const c=vehicle.audio&&vehicle.audio.ctx;if(!c)return;if(document.hidden){c.state==='running'&&c.suspend().catch(()=>{});}else{c.state==='suspended'&&c.resume().catch(()=>{});}});
 
-const bikeMode=()=>S.input==='bike';
-const bikeDriving=()=>bikeMode()&&B.active();
+const bikeDriving=()=>!demo&&B.active();
 
 // ---------------- main loop ----------------
 function tick(now){
@@ -63,7 +71,7 @@ function tick(now){
   const dt=Math.min((now-lastT)/1000,.05);lastT=now;
   if(dt>0&&status==='ready'){
     const n=vehicle.engine,d=vehicle.drivetrain;
-    if(!ign||cranking(now)||(bikeMode()&&!B.active())){
+    if(!ign||cranking(now)||(!demo&&!B.active())){
       // engine stopped (or key just turned): spin down, no throttle
       n.throttle=0;if(!bikeDriving())d.gear=0;keys.thr=keys.brk=false;
       n.rpm*=Math.exp(-dt*(ign?12:3));if(n.rpm<5)n.rpm=0;n.omega=n.rpm*2*Math.PI/60;n.theta=0;n.prevTheta=0;d.theta=0;d.prevTheta=0;d.omega=0;
@@ -86,7 +94,7 @@ function tick(now){
     }else{
       lastBikeGear=-1;
       if(d.downShift)n.throttle=.8;
-      else if(now<ignAt+SWEEP+BLIP)n.throttle=clamp(n.throttle+.2,0,.6);   // start-up blip
+      else if(now>=demoAt&&now<demoAt+BLIP)n.throttle=clamp(n.throttle+.2,0,.6);   // demo start-up blip
       else if(keys.thr)n.throttle=clamp(n.throttle+.2,0,1);
       else n.throttle=clamp(n.throttle-.2,0,1);
       if(keys.brk)d.omega-=.3;
@@ -110,7 +118,8 @@ function telemetry(now,dt){
   else{gearTxt=d.gear===0?'N':String(d.gear);speed=vehicle.getVelocityKmh();}
   const max=Math.ceil(lim/1000)*1000+1000;
   if(ign&&cranking(now)){const p=(now-ignAt)/SWEEP,e=p<.5?Math.sin(p*Math.PI):Math.sin(p*Math.PI)**1.6;rpm=max*.97*e;dispRpm=0;gearTxt=live?gearTxt:'N';speed=0;}
-  else if((!ign&&!live)||(bikeMode()&&!live)){gearTxt='–';}
+  else if(!ign){gearTxt='–';}
+  else if(!live&&!demo){gearTxt='N';rpm=0;speed=0;}
   const atLim=live&&S.mode==='exact'?rpm>=lim*.985:now<limiterHold;
   return{rpm,max,red,lim,shiftLo:lim*.72,shiftHi:red,frac:clamp(rpm/max,0,1),gearTxt,speed,thr:clamp(n.throttle,0,1),flash:atLim,now,live};
 }
@@ -251,11 +260,7 @@ function draw(now,dt){
   cx.setTransform(DPR,0,0,DPR,0,0);cx.clearRect(0,0,W,H);
   if(W>10&&H>10)DRAW[S.theme](cx,W,H,T,dt||.016);
   $('tpsBar').style.width=(100*T.thr)+'%';$('tpsTxt').textContent=Math.round(T.thr*100)+'%';
-  const bm=bikeMode();$('controls').hidden=bm;$('bikeNote').hidden=!bm;
-  if(bm){const st=B.bike.state,a=B.active();
-    $('bikeNoteTxt').textContent=a?(B.bike.rpm<300?'Bike connected · start your engine':'Following your R15 · '+(B.bike.hz?B.bike.hz.toFixed(1)+' readings/s':'live'))
-      :st==='off'?'Bike not connected':st==='live'?'Waiting for bike data…':'Connecting to the bike…';
-    $('bikeNoteBtn').hidden=a||st!=='off';$('bikeNote').classList.toggle('live',a);}
+  ignState(now);
 }
 
 // ---------------- theme + profile pickers ----------------
@@ -285,14 +290,24 @@ $('app').classList.add('off');
 document.body.dataset.theme=S.theme;renderSeg();window.addEventListener('resize',()=>{if(!$('start').hidden)drawPreviews();});
 
 // ---------------- input mode: MANUAL (touch / keyboard) or BIKE (R15 drives it) ----------------
-function setInput(k){
-  S.input=k;save();lastBikeGear=-1;keys.thr=keys.brk=false;
-  document.querySelectorAll('#inputSeg button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));
-  if(status==='ready'&&ign)startEngine(false);          // clean hand-over between modes
-  if(k==='bike'&&!B.active()&&B.bike.state==='off')openSheet();
+$('demoFab').onclick=()=>setDemo(!demo);$('demoClose').onclick=()=>setDemo(false);
+
+// ---------------- ignition button state + on-dash cues ----------------
+// OFF (red) → ON, no bike (amber, pulsing) → BIKE READY, engine off (cyan) → RUNNING (green) / DEMO (purple)
+let lastIgnState='',toastT=null;
+function toast(title,sub,kind){const el=$('toast');el.className='toast show '+(kind||'');$('toastT').textContent=title;$('toastS').textContent=sub||'';clearTimeout(toastT);toastT=setTimeout(()=>el.className='toast '+(kind||''),2600);}
+function ignState(now){
+  const a=B.active(),run=a&&B.bike.rpm>=300;
+  const st=!ign?'off':demo?'demo':cranking(now)?'sweep':run?'run':a?'ready':'wait';
+  if(st===lastIgnState)return;
+  const prev=lastIgnState;lastIgnState=st;
+  const txt={off:'OFF',sweep:'ON',wait:'ON · NO BIKE',ready:'BIKE READY',run:'RUNNING',demo:'DEMO'}[st];
+  const btn=$('ignBtn');btn.className='ign '+st;$('ignTxt').textContent=txt;btn.setAttribute('aria-pressed',ign?'true':'false');
+  if((prev==='wait'||prev==='sweep')&&st==='ready')toast('R15 connected','start the engine to hear it','ok');
+  else if((prev==='ready'||prev==='wait'||prev==='sweep')&&st==='run')toast('Engine running','sound is following your R15','run');
+  else if(prev==='run'&&st==='ready')toast('Engine off','bike still connected','ok');
+  else if((prev==='run'||prev==='ready')&&st==='wait')toast('Bike signal lost','reconnecting…','warn');
 }
-$('inputSeg').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.k!==S.input)setInput(b.dataset.k);};
-$('bikeNoteBtn').onclick=()=>openSheet();
 
 // ---------------- touch + keyboard controls ----------------
 function hold(id,key){const el=$(id);
@@ -301,12 +316,12 @@ function hold(id,key){const el=$(id);
   el.addEventListener('pointerdown',on);['pointerup','pointercancel','lostpointercapture'].forEach(t=>el.addEventListener(t,off));
   el.addEventListener('contextmenu',e=>e.preventDefault());}
 hold('thrBtn','thr');hold('brkBtn','brk');
-const shift=dir=>{if(status!=='ready'||bikeDriving()||!ign||cranking(performance.now()))return;dir>0?vehicle.drivetrain.nextGear():vehicle.drivetrain.prevGear();};
+const shift=dir=>{if(status!=='ready'||!demo||!ign||cranking(performance.now()))return;dir>0?vehicle.drivetrain.nextGear():vehicle.drivetrain.prevGear();};
 $('upBtn').addEventListener('pointerdown',e=>{e.preventDefault();shift(1);});
 $('dnBtn').addEventListener('pointerdown',e=>{e.preventDefault();shift(-1);});
-window.addEventListener('keydown',e=>{if(['Space','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();if(e.code==='KeyW')keys.thr=true;if(e.code==='KeyS')keys.brk=true;});
+window.addEventListener('keydown',e=>{if(['Space','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();if(!demo)return;if(e.code==='KeyW')keys.thr=true;if(e.code==='KeyS')keys.brk=true;});
 window.addEventListener('keyup',e=>{if(e.code==='KeyW')keys.thr=false;if(e.code==='KeyS')keys.brk=false;
-  if(status!=='ready'||bikeDriving())return;const d=vehicle.drivetrain;
+  if(status!=='ready'||!demo)return;const d=vehicle.drivetrain;
   if(e.code.startsWith('Digit'))d.changeGear(+e.key);if(e.code==='ArrowUp')d.nextGear();if(e.code==='ArrowDown')d.prevGear();});
 
 // ---------------- settings sheet ----------------
@@ -342,7 +357,7 @@ let wasLive=false;
 B.on(bk=>{
   const live=bk.state==='live';
   $('connBtn').disabled=bk.state!=='off';$('discBtn').disabled=bk.state==='off';
-  if(live&&!wasLive){if(S.input!=='bike')setInput('bike');setTimeout(closeSheet,600);}   // logged in → bike mode, show the dash
+  if(live&&!wasLive){setTimeout(closeSheet,600);if(!ign)setIgn(true);}   // logged in → show the dash (ignition on)
   wasLive=live;
   $('log').innerHTML=bk.log.map(l=>'<span style="opacity:.6">'+l.t+'</span> <span class="'+(l.c||'')+'">'+l.m+'</span>').join('\n');$('log').scrollTop=1e9;
 });
@@ -356,7 +371,6 @@ setInterval(()=>{
   $('rSpd').textContent=a?bk.speed:'–';$('rHz').textContent=a&&bk.hz?bk.hz.toFixed(1)+' readings per second from the bike':'';
 },200);
 
-document.querySelectorAll('#inputSeg button').forEach(b=>b.classList.toggle('on',b.dataset.k===S.input));
 requestAnimationFrame(tick);
 window.__dash={vehicle,S,get status(){return status;}};
 })();
